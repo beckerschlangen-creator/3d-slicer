@@ -57,6 +57,13 @@ in diesem Repository. Dafür brauchst du ein GitHub-Konto.
 2. Unter *Build and deployment* die Quelle **Deploy from a branch** wählen, Branch `main`, Ordner `/ (root)`.
 3. Nach ein bis zwei Minuten läuft der Slicer unter <https://beckerschlangen-creator.github.io/3d-slicer/>.
 
+## Als App aufs Handy
+
+Sobald GitHub Pages läuft, lässt sich der Slicer wie eine App auf den Startbildschirm legen:
+
+- **Android (Chrome):** Seite öffnen, Menü **⋮** → **„Zum Startbildschirm hinzufügen“** oder **„App installieren“**.
+- **iPhone (Safari):** Seite öffnen, **Teilen** □↑ → **„Zum Home-Bildschirm“**.
+
 ## Wie er funktioniert
 
 1. **Schneiden:** Jedes Dreieck des Modells wird mit einer waagerechten Ebene pro Schicht geschnitten.
