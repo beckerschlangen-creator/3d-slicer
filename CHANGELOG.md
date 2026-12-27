@@ -1,0 +1,24 @@
+# Änderungen
+
+Alle wichtigen Änderungen an diesem Projekt. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
+die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
+
+## [1.0.0] – 2026-12-27
+
+Erste veröffentlichte Version.
+
+### Neu
+
+- Slicer läuft komplett im Browser, als eine einzige HTML-Datei
+- Import von STL (binär und ASCII) und OBJ, per Button oder Drag & Drop
+- Vier Beispielmodelle: gedrehte Vase, Kalibrierwürfel, Torus, Überhang-Test
+- Skalieren, Drehen in 90°-Schritten, automatisches Platzieren auf dem Bett, Warnung bei Übergröße
+- Wände, automatisch erkannte Boden- und Deckschichten, Füllung als Gitter, Linien oder Dreiecke
+- Stützstrukturen „Nur vom Bett“ oder „Überall“ mit Überhangwinkel, Dichte, Z- und XY-Abstand und Stützdach
+- Betthaftung als Skirt oder Brim
+- Materialvorgaben für PLA, PETG, ABS und TPU
+- Bettgrößen 180, 220, 256 und 300 mm
+- Schichtvorschau mit farbigen, einzeln ausblendbaren Linienarten
+- Schätzung von Druckzeit, Filamentlänge und Gewicht
+- Marlin-kompatibler G-Code mit relativer Extrusion, Rückzug, Reinigungslinie und langsamer erster Schicht
+- G-Code kopieren oder speichern

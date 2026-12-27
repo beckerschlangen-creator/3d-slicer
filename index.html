@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="de"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mein 3D-Slicer</title>
+<meta name="claude:search" content="Ein eigener 3D-Druck-Slicer im Browser: STL- oder OBJ-Modell laden, drehen und skalieren, in Schichten schneiden und druckfertigen G-Code erzeugen. Schichthöhe, Wände, Füllmuster, Stützstrukturen, Skirt oder Brim, Temperaturen und Geschwindigkeit sind einstellbar; eine 3D-Vorschau zeigt jede Schicht mit Außenwand, Innenwand, Füllung und Stützen farbig. Ähnlich wie Cura oder PrusaSlicer, dunkles Druckbett mit orangefarbenem Filament.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1e23);--panel:light-dark(#f3f4f6,#22272d);--ink:light-dark(#15181c,#eef0f2);--mute:light-dark(#5b6470,#9aa4af);--line:light-dark(#dde1e6,#323941);--acc:#ff6a13;--vp:#15181c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px 16px;background:var(--vp);color:#eef0f2}
+h1{font:700 26px/1.05 'Space Grotesk',sans-serif;margin:0 auto 0 0;display:flex;align-items:center;gap:10px}
+h1 i{width:14px;height:14px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 4px #ff6a1333}
+button,.btn,select,input{font:inherit;color:inherit}
+button,.btn{min-height:40px;padding:0 14px;border-radius:8px;border:1px solid #3a424c;background:#262c33;color:#eef0f2;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-weight:600}
+button:hover,.btn:hover{border-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.pri{background:var(--acc);border-color:var(--acc);color:#15181c}
+.pri:hover{filter:brightness(1.08)}
+button:disabled{opacity:.5;cursor:wait}
+header select{min-height:40px;border-radius:8px;border:1px solid #3a424c;background:#262c33;color:#eef0f2;padding:0 10px;font-size:15px}
+main{flex:1;display:grid;grid-template-columns:330px minmax(0,1fr);min-height:0}
+aside{background:var(--bg);border-right:1px solid var(--line);overflow-y:auto;padding:14px 16px 24px}
+section{border-bottom:1px solid var(--line);padding:12px 0}
+h2{font:700 16px/1.2 'Space Grotesk',sans-serif;margin:0 0 10px}
+.f{display:grid;grid-template-columns:minmax(0,1fr) 108px;align-items:center;gap:6px 10px;margin:6px 0}
+.f label{color:var(--mute);font-size:14px}
+.f input,.f select{height:38px;border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:0 8px;font-size:16px;width:100%}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+aside button{background:var(--panel);color:var(--ink);border-color:var(--line)}
+aside .pri{background:var(--acc);color:#15181c;border-color:var(--acc);width:100%;justify-content:center;min-height:48px;font-size:17px}
+.info{font-size:14px;color:var(--mute)}
+.info b{color:var(--ink)}
+.warn{color:#e8443a;font-weight:600}
+#vpw{position:relative;background:var(--vp);min-height:0;overflow:hidden}
+#vp{position:absolute;inset:0}
+#vp canvas{display:block}
+.ov{position:absolute;color:#eef0f2;pointer-events:none}
+.ov>*{pointer-events:auto}
+#modes{top:12px;left:12px;display:flex;gap:6px}
+#modes button[aria-pressed=true]{background:#eef0f2;color:#15181c;border-color:#eef0f2}
+#stats{top:12px;right:12px;background:#15181ccc;border:1px solid #323941;border-radius:10px;padding:10px 14px;display:none;grid-template-columns:auto auto;gap:2px 16px;font-size:14px}
+#stats b{font:700 20px/1.2 'Space Grotesk',sans-serif;text-align:right}
+#bar{left:12px;right:12px;bottom:12px;background:#15181ccc;border:1px solid #323941;border-radius:10px;padding:10px 14px;display:none}
+#bar .top{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between}
+#lay{font:700 17px 'Space Grotesk',sans-serif}
+#legend{display:flex;flex-wrap:wrap;gap:6px}
+#legend button{min-height:32px;padding:0 10px;font-size:13px;font-weight:600}
+#legend button i{width:10px;height:10px;border-radius:2px}
+#legend button[aria-pressed=false]{opacity:.45}
+input[type=range]{width:100%;accent-color:var(--acc);height:32px}
+#drop{inset:0;display:none;place-items:center;background:#ff6a1326;border:3px dashed var(--acc);font:700 24px 'Space Grotesk',sans-serif}
+#prog{height:6px;border-radius:3px;background:var(--panel);overflow:hidden;margin-top:10px;display:none}
+#prog i{display:block;height:100%;width:0;background:var(--acc)}
+#msg{margin-top:8px;font-size:14px;min-height:20px}
+pre{overflow:auto;max-height:220px;font-size:12px;background:var(--panel);padding:8px;border-radius:7px;margin:8px 0 0}
+details summary{cursor:pointer;color:var(--mute);font-size:14px;margin-top:8px}
+.hint{font-size:13px;color:#9aa4af;margin-top:4px}
+@media(max-width:820px){main{grid-template-columns:1fr;grid-template-rows:62vh auto}#vpw{order:-1}aside{border-right:0}#stats{font-size:13px;padding:8px 10px}#stats b{font-size:16px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header>
+  <h1><i></i>Mein 3D-Slicer</h1>
+  <label class="btn pri" for="file">Modell öffnen</label>
+  <input id="file" type="file" accept=".stl,.obj" hidden>
+  <select id="sample" aria-label="Beispielmodell">
+    <option value="">Beispiel laden …</option>
+    <option value="vase">Gedrehte Vase</option>
+    <option value="cube">Kalibrierwürfel 20 mm</option>
+    <option value="torus">Torus</option>
+    <option value="tee">Überhang-Test (Stützen)</option>
+  </select>
+</header>
+<main>
+<aside>
+  <section>
+    <h2>Modell</h2>
+    <div class="info" id="minfo">Lädt …</div>
+    <div class="f"><label for="scale">Skalierung (%)</label><input id="scale" type="number" value="100" min="1" max="2000" step="1"></div>
+    <div class="row">
+      <button data-rot="x">Drehen X 90°</button><button data-rot="y">Drehen Y 90°</button><button data-rot="z">Drehen Z 90°</button><button id="reset">Zurücksetzen</button>
+    </div>
+  </section>
+  <section>
+    <h2>Qualität</h2>
+    <div class="f"><label for="prof">Profil</label><select id="prof"><option value="0.12">Fein 0,12</option><option value="0.2" selected>Standard 0,20</option><option value="0.28">Schnell 0,28</option></select></div>
+    <div class="f"><label for="lh">Schichthöhe (mm)</label><input id="lh" type="number" value="0.2" min="0.04" max="0.6" step="0.02"></div>
+    <div class="f"><label for="lw">Linienbreite (mm)</label><input id="lw" type="number" value="0.42" min="0.2" max="1.2" step="0.01"></div>
+    <div class="f"><label for="spd">Geschwindigkeit (mm/s)</label><input id="spd" type="number" value="60" min="5" max="400" step="5"></div>
+  </section>
+  <section>
+    <h2>Wände &amp; Füllung</h2>
+    <div class="f"><label for="walls">Wandlinien</label><input id="walls" type="number" value="2" min="1" max="10" step="1"></div>
+    <div class="f"><label for="top">Deckschichten</label><input id="top" type="number" value="4" min="0" max="20" step="1"></div>
+    <div class="f"><label for="bot">Bodenschichten</label><input id="bot" type="number" value="4" min="0" max="20" step="1"></div>
+    <div class="f"><label for="inf">Fülldichte (%)</label><input id="inf" type="number" value="20" min="0" max="100" step="5"></div>
+    <div class="f"><label for="pat">Füllmuster</label><select id="pat"><option value="grid">Gitter</option><option value="lines">Linien</option><option value="tri">Dreiecke</option></select></div>
+  </section>
+  <section>
+    <h2>Haftung</h2>
+    <div class="f"><label for="adh">Betthaftung</label><select id="adh"><option value="skirt">Skirt</option><option value="brim">Brim</option><option value="none">Keine</option></select></div>
+    <div class="f" id="fskirt"><label for="skirt">Skirt-Linien</label><input id="skirt" type="number" value="2" min="1" max="10" step="1"></div>
+    <div class="f" id="fbrim" hidden><label for="brimw">Brim-Breite (mm)</label><input id="brimw" type="number" value="8" min="1" max="30" step="1"></div>
+    <div class="info">Skirt: Linie mit Abstand ums Modell zum Vorspülen. Brim: Krempe direkt am Modell gegen Ablösen und Warping.</div>
+  </section>
+  <section>
+    <h2>Stützen</h2>
+    <div class="f"><label for="sup">Stützstruktur</label><select id="sup"><option value="off">Aus</option><option value="bed" selected>Nur vom Bett</option><option value="all">Überall</option></select></div>
+    <div class="f"><label for="sang">Überhangwinkel (°)</label><input id="sang" type="number" value="50" min="0" max="89" step="5"></div>
+    <div class="f"><label for="sden">Stützdichte (%)</label><input id="sden" type="number" value="15" min="5" max="100" step="5"></div>
+    <div class="f"><label for="sz">Z-Abstand (mm)</label><input id="sz" type="number" value="0.2" min="0" max="2" step="0.05"></div>
+    <div class="f"><label for="sxy">XY-Abstand (mm)</label><input id="sxy" type="number" value="0.7" min="0" max="5" step="0.1"></div>
+    <div class="f"><label for="sroof">Stützdach</label><select id="sroof"><option value="1">Ja</option><option value="0">Nein</option></select></div>
+  </section>
+  <section>
+    <h2>Material</h2>
+    <div class="f"><label for="mat">Filament</label><select id="mat"><option value="PLA">PLA</option><option value="PETG">PETG</option><option value="ABS">ABS</option><option value="TPU">TPU</option></select></div>
+    <div class="f"><label for="tn">Düse (°C)</label><input id="tn" type="number" value="210" min="150" max="320" step="5"></div>
+    <div class="f"><label for="tb">Bett (°C)</label><input id="tb" type="number" value="60" min="0" max="130" step="5"></div>
+    <div class="f"><label for="fan">Lüfter (%)</label><input id="fan" type="number" value="100" min="0" max="100" step="5"></div>
+    <div class="f"><label for="ret">Rückzug (mm)</label><input id="ret" type="number" value="0.8" min="0" max="10" step="0.1"></div>
+    <div class="f"><label for="fd">Filament-Ø (mm)</label><select id="fd"><option value="1.75">1,75</option><option value="2.85">2,85</option></select></div>
+  </section>
+  <section>
+    <h2>Drucker</h2>
+    <div class="f"><label for="bed">Druckbett (mm)</label><select id="bed"><option value="220,220,250">220 × 220 × 250</option><option value="256,256,256">256 × 256 × 256</option><option value="180,180,180">180 × 180 × 180</option><option value="300,300,400">300 × 300 × 400</option></select></div>
+  </section>
+  <section style="border:0">
+    <button class="pri" id="go">Slicen</button>
+    <div id="prog"><i></i></div>
+    <div id="msg" class="info"></div>
+    <div class="row" id="gbtns" style="display:none;margin-top:8px">
+      <button id="dl" style="display:none">G-Code speichern</button>
+      <button id="copy">G-Code kopieren</button>
+    </div>
+    <details id="gdet" style="display:none"><summary>G-Code-Anfang ansehen</summary><pre id="gpre"></pre></details>
+  </section>
+</aside>
+<div id="vpw">
+  <div id="vp"></div>
+  <div class="ov" id="modes"><button id="mModel" aria-pressed="true">Modell</button><button id="mPrev" aria-pressed="false" disabled>Vorschau</button></div>
+  <div class="ov" id="stats"></div>
+  <div class="ov" id="bar">
+    <div class="top"><span id="lay">Schicht 1</span><div id="legend"></div></div>
+    <input id="layer" type="range" min="1" max="1" value="1" aria-label="Schicht">
+    <div class="hint">Pfeiltasten ↑ ↓ wechseln die Schicht · Ziehen dreht, Rad zoomt</div>
+  </div>
+  <div class="ov" id="drop">STL oder OBJ hier ablegen</div>
+</div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/clipper-lib@6.4.2/clipper.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const CL=ClipperLib,S=1000;
+const NF=CL.PolyFillType.pftNonZero;
+let BW=220,BD=220,BH=250;
+let baseGeo=null,name='',tris=null,rot=new THREE.Matrix4(),gcode='',prev=null,busy=false,dl=null;
+
+/* ---------- Szene ---------- */
+const vp=$('vp');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+vp.appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x15181c);
+const cam=new THREE.PerspectiveCamera(38,1,1,6000);cam.up.set(0,0,1);
+const ctl=new THREE.OrbitControls(cam,renderer.domElement);ctl.enableDamping=true;
+scene.add(new THREE.HemisphereLight(0xffffff,0x30343a,0.75));
+const sun=new THREE.DirectionalLight(0xffffff,0.75);sun.position.set(-150,-200,400);scene.add(sun);
+const bedG=new THREE.Group();scene.add(bedG);
+function buildBed(){
+  bedG.clear();
+  const p=new THREE.Mesh(new THREE.PlaneGeometry(BW,BD),new THREE.MeshStandardMaterial({color:0x262c33,roughness:.9}));
+  p.position.set(BW/2,BD/2,-0.05);bedG.add(p);
+  const g=new THREE.GridHelper(Math.max(BW,BD),Math.max(BW,BD)/10,0x46505b,0x323941);
+  g.rotation.x=Math.PI/2;g.position.set(Math.max(BW,BD)/2,Math.max(BW,BD)/2,0.02);
+  g.scale.set(BW/Math.max(BW,BD),1,BD/Math.max(BW,BD));bedG.add(g);
+  const box=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(BW,BD,BH)),new THREE.LineBasicMaterial({color:0x3a424c}));
+  box.position.set(BW/2,BD/2,BH/2);bedG.add(box);
+  cam.position.set(BW/2,-BD*0.75,BH*0.85);ctl.target.set(BW/2,BD/2,15);ctl.update();
+}
+const modelMat=new THREE.MeshStandardMaterial({color:0xff6a13,roughness:.5,metalness:.05,side:THREE.DoubleSide});
+const mesh=new THREE.Mesh(new THREE.BufferGeometry(),modelMat);scene.add(mesh);
+new ResizeObserver(()=>{const w=vp.clientWidth,h=vp.clientHeight;if(!w||!h)return;renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}).observe(vp);
+(function loop(){requestAnimationFrame(loop);ctl.update();renderer.render(scene,cam)})();
+
+/* ---------- Modelle ---------- */
+function fromArr(a){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(a,3));return g}
+function parseSTL(buf){
+  const dv=new DataView(buf);
+  if(buf.byteLength>=84){const n=dv.getUint32(80,true);if(84+n*50===buf.byteLength){const p=new Float32Array(n*9);for(let i=0;i<n;i++){const o=84+i*50+12;for(let j=0;j<9;j++)p[i*9+j]=dv.getFloat32(o+j*4,true)}return fromArr(p)}}
+  const t=new TextDecoder().decode(buf),re=/vertex\s+(\S+)\s+(\S+)\s+(\S+)/g,a=[];let m;
+  while(m=re.exec(t))a.push(+m[1],+m[2],+m[3]);
+  if(!a.length)throw new Error('Keine Dreiecke in der Datei gefunden.');
+  return fromArr(a);
+}
+function parseOBJ(buf){
+  const v=[],a=[];
+  for(const l of new TextDecoder().decode(buf).split('\n')){
+    const p=l.trim().split(/\s+/);
+    if(p[0]==='v')v.push([+p[1],+p[2],+p[3]]);
+    else if(p[0]==='f'){const ix=p.slice(1).map(s=>{const i=parseInt(s);return i<0?v.length+i:i-1});for(let k=1;k<ix.length-1;k++)a.push(...v[ix[0]],...v[ix[k]],...v[ix[k+1]])}
+  }
+  if(!a.length)throw new Error('Keine Flächen in der Datei gefunden.');
+  return fromArr(a);
+}
+function vase(){
+  const N=96,H=70,M=70,F=2.4,pos=[];
+  const P=(th,z,o)=>{const t=th+z*0.012,R=(20+7*Math.sin(z/H*Math.PI*1.1))*(1+0.09*Math.cos(6*th))-o;return[R*Math.cos(t),R*Math.sin(t),z]};
+  const tri=(a,b,c)=>pos.push(...a,...b,...c),quad=(a,b,c,d)=>{tri(a,b,c);tri(a,c,d)};
+  const ring=(z,o)=>Array.from({length:N},(_,i)=>P(i/N*2*Math.PI,z,o));
+  const MI=Math.round(M*(H-F)/H),out=[],inn=[];
+  for(let j=0;j<=M;j++)out.push(ring(j/M*H,0));
+  for(let j=0;j<=MI;j++)inn.push(ring(F+j/MI*(H-F),2.2));
+  for(let i=0;i<N;i++){const k=(i+1)%N;
+    for(let j=0;j<M;j++)quad(out[j][i],out[j][k],out[j+1][k],out[j+1][i]);
+    for(let j=0;j<MI;j++)quad(inn[j][i],inn[j+1][i],inn[j+1][k],inn[j][k]);
+    quad(out[M][i],out[M][k],inn[MI][k],inn[MI][i]);
+    tri([0,0,0],out[0][k],out[0][i]);tri([0,0,F],inn[0][i],inn[0][k]);
+  }
+  return fromArr(pos);
+}
+const samples={vase:['Gedrehte Vase',vase],cube:['Kalibrierwürfel',()=>new THREE.BoxGeometry(20,20,20).toNonIndexed()],torus:['Torus',()=>new THREE.TorusGeometry(24,9,32,72).toNonIndexed()],tee:['Überhang-Test',()=>{const a=new THREE.BoxGeometry(12,12,20).toNonIndexed().translate(0,0,10),b=new THREE.BoxGeometry(50,20,5).toNonIndexed().translate(0,0,22.5),c=new THREE.TorusGeometry(10,3,16,48).toNonIndexed().rotateX(Math.PI/2).translate(0,0,38);return fromArr([...a.attributes.position.array,...b.attributes.position.array,...c.attributes.position.array])}]};
+
+function setModel(g,n){
+  g.deleteAttribute('normal');g.deleteAttribute('uv');
+  baseGeo=g;name=n;rot.identity();applyT();
+}
+function applyT(){
+  if(!baseGeo)return;
+  const s=Math.max(0.01,(+$('scale').value||100)/100);
+  const g=baseGeo.clone().applyMatrix4(new THREE.Matrix4().makeScale(s,s,s).premultiply(rot));
+  g.computeBoundingBox();const b=g.boundingBox;
+  g.translate(BW/2-(b.min.x+b.max.x)/2,BD/2-(b.min.y+b.max.y)/2,-b.min.z);
+  g.computeVertexNormals();g.computeBoundingBox();
+  mesh.geometry.dispose();mesh.geometry=g;
+  tris=g.attributes.position.array;
+  const sz=new THREE.Vector3();g.boundingBox.getSize(sz);
+  const fits=sz.x<=BW&&sz.y<=BD&&sz.z<=BH;
+  $('minfo').innerHTML='';
+  const d=document.createElement('div');d.innerHTML='<b></b><br><span></span>';
+  d.querySelector('b').textContent=name;
+  d.querySelector('span').textContent=`${sz.x.toFixed(1)} × ${sz.y.toFixed(1)} × ${sz.z.toFixed(1)} mm · ${(tris.length/9).toLocaleString('de-DE')} Dreiecke`;
+  $('minfo').append(d);
+  const r=Math.max(45,sz.length()*1.5);
+  ctl.target.set(BW/2,BD/2,sz.z*0.4);cam.position.set(BW/2+r*0.35,BD/2-r*1.3,sz.z*0.4+r*0.9);ctl.update();
+  if(!fits){const w=document.createElement('div');w.className='warn';w.textContent='Passt nicht auf das Druckbett.';$('minfo').append(w)}
+  clearPrev();
+}
+
+/* ---------- Clipper-Helfer ---------- */
+const offs=(p,d)=>{if(!p.length)return[];const c=new CL.ClipperOffset(2,0.25);c.AddPaths(p,CL.JoinType.jtMiter,CL.EndType.etClosedPolygon);const r=[];c.Execute(r,d*S);return r};
+const bool=(a,b,t)=>{const c=new CL.Clipper();c.AddPaths(a,CL.PolyType.ptSubject,true);if(b.length)c.AddPaths(b,CL.PolyType.ptClip,true);const r=[];c.Execute(t,r,NF,NF);return r};
+const diff=(a,b)=>!a.length?[]:!b.length?a:bool(a,b,CL.ClipType.ctDifference);
+const inter=(a,b)=>!a.length||!b.length?[]:bool(a,b,CL.ClipType.ctIntersection);
+const uni=(a,b)=>bool(a.concat(b),[],CL.ClipType.ctUnion);
+
+function chain(seg){
+  const n=seg.length/4,map=new Map(),used=new Uint8Array(n),keys=new Array(n*2);
+  for(let e=0;e<n*2;e++){const k=Math.round(seg[e*2]*1e5)+'_'+Math.round(seg[e*2+1]*1e5);keys[e]=k;let a=map.get(k);if(!a)map.set(k,a=[]);a.push(e)}
+  const loops=[];
+  for(let i=0;i<n;i++){
+    if(used[i])continue;used[i]=1;
+    const st=keys[i*2],loop=[{X:Math.round(seg[i*4]*S),Y:Math.round(seg[i*4+1]*S)}];let end=i*2+1;
+    for(;;){
+      loop.push({X:Math.round(seg[end*2]*S),Y:Math.round(seg[end*2+1]*S)});
+      const k=keys[end];if(k===st)break;
+      let nx=-1;for(const c of map.get(k)){if(!used[c>>1]){used[c>>1]=1;nx=c^1;break}}
+      if(nx<0)break;end=nx;
+    }
+    if(loop.length>=3)loops.push(loop);
+  }
+  return loops;
+}
+function cutLayer(z,list){
+  const seg=[];
+  for(const t of list){
+    const o=t*9,pts=[];
+    for(let e=0;e<3;e++){
+      const a=o+e*3,b=o+((e+1)%3)*3;
+      let ax=tris[a],ay=tris[a+1],az=tris[a+2],bx=tris[b],by=tris[b+1],bz=tris[b+2];
+      if((az<z)===(bz<z))continue;
+      if(az>bz||(az===bz&&ax>bx)){[ax,bx]=[bx,ax];[ay,by]=[by,ay];[az,bz]=[bz,az]}
+      const k=(z-az)/(bz-az);pts.push(ax+(bx-ax)*k,ay+(by-ay)*k);
+    }
+    if(pts.length===4)seg.push(...pts);
+  }
+  let p=chain(seg);
+  p=CL.Clipper.CleanPolygons(p,0.005*S);
+  p=CL.Clipper.SimplifyPolygons(p,CL.PolyFillType.pftEvenOdd);
+  return p.filter(q=>Math.abs(CL.Clipper.Area(q))>0.01*S*S);
+}
+function hatch(reg,sp,ang){
+  if(!reg.length||sp<=0)return[];
+  let x0=1/0,y0=1/0,x1=-1/0,y1=-1/0;
+  for(const p of reg)for(const q of p){if(q.X<x0)x0=q.X;if(q.X>x1)x1=q.X;if(q.Y<y0)y0=q.Y;if(q.Y>y1)y1=q.Y}
+  const c=Math.cos(ang),s=Math.sin(ang),cs=[[x0,y0],[x1,y0],[x0,y1],[x1,y1]];
+  const ns=cs.map(([x,y])=>-x*s+y*c),ds=cs.map(([x,y])=>x*c+y*s);
+  const nmin=Math.min(...ns),nmax=Math.max(...ns),dmin=Math.min(...ds)-S,dmax=Math.max(...ds)+S,L=[];
+  for(let k=Math.ceil(nmin/sp);k*sp<=nmax;k++){const t=k*sp;L.push([{X:Math.round(dmin*c-t*s),Y:Math.round(dmin*s+t*c)},{X:Math.round(dmax*c-t*s),Y:Math.round(dmax*s+t*c)}])}
+  const cl=new CL.Clipper();cl.AddPaths(L,CL.PolyType.ptSubject,false);cl.AddPaths(reg,CL.PolyType.ptClip,true);
+  const tree=new CL.PolyTree();cl.Execute(CL.ClipType.ctIntersection,tree,NF,NF);
+  return CL.Clipper.OpenPathsFromPolyTree(tree);
+}
+
+/* ---------- Pfade ordnen ---------- */
+const mm=p=>p.map(q=>[q.X/S,q.Y/S]);
+const d2=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2;
+function orderLoops(paths,pos){
+  const res=[],left=paths.map(mm);
+  while(left.length){
+    let bi=0,bj=0,bd=1/0;
+    left.forEach((p,i)=>p.forEach((q,j)=>{const d=d2(q,pos);if(d<bd){bd=d;bi=i;bj=j}}));
+    const p=left.splice(bi,1)[0],r=p.slice(bj).concat(p.slice(0,bj));r.push(r[0]);
+    res.push(r);pos=r[r.length-1];
+  }
+  return [res,pos];
+}
+function orderLines(paths,pos){
+  const res=[],left=paths.map(mm).filter(p=>p.length>1);
+  while(left.length){
+    let bi=0,rev=false,bd=1/0;
+    for(let i=0;i<left.length;i++){const p=left[i],a=d2(p[0],pos),b=d2(p[p.length-1],pos);if(a<bd){bd=a;bi=i;rev=false}if(b<bd){bd=b;bi=i;rev=true}}
+    let p=left.splice(bi,1)[0];if(rev)p=p.reverse();res.push(p);pos=p[p.length-1];
+  }
+  return [res,pos];
+}
+
+/* ---------- Slicen ---------- */
+const NAMES=['Skirt/Brim','Außenwand','Innenwand','Massiv','Füllung','Stütze','Stützdach'];
+const COLS=[0x8a939e,0xff6a13,0xffc23d,0xe8443a,0x2ec4b6,0x5b8def,0xb9d2ff];
+const tick=()=>new Promise(r=>setTimeout(r));
+function cfg(){const n=id=>+$(id).value;return{lh:Math.max(0.04,n('lh')),lw:Math.max(0.1,n('lw')),spd:Math.max(5,n('spd')),walls:Math.max(1,Math.round(n('walls'))),top:Math.round(n('top')),bot:Math.round(n('bot')),inf:Math.min(100,Math.max(0,n('inf')))/100,pat:$('pat').value,skirt:Math.round(n('skirt')),adh:$('adh').value,brimw:Math.max(0,n('brimw')),tn:n('tn'),tb:n('tb'),fan:n('fan'),ret:n('ret'),fd:n('fd'),mat:$('mat').value,sup:$('sup').value,sang:n('sang'),sden:Math.min(100,Math.max(1,n('sden')))/100,sz:Math.max(0,n('sz')),sxy:Math.max(0,n('sxy')),sroof:$('sroof').value==='1'}}
+const prog=f=>{$('prog').style.display='block';$('prog').firstChild.style.width=(f*100).toFixed(1)+'%'};
+
+async function slice(){
+  if(!tris||busy)return;
+  busy=true;$('go').disabled=true;$('msg').textContent='Schneide Schichten …';
+  try{
+    const c=cfg(),h=c.lh,w=c.lw,T=tris.length/9;
+    let zt=0;for(let i=2;i<tris.length;i+=3)if(tris[i]>zt)zt=tris[i];
+    const L=Math.max(1,Math.floor(zt/h+1e-6));
+    const bk=Array.from({length:L},()=>[]);
+    for(let t=0;t<T;t++){
+      const a=tris[t*9+2],b=tris[t*9+5],d=tris[t*9+8],lo=Math.min(a,b,d),hi=Math.max(a,b,d);
+      for(let i=Math.max(0,Math.ceil(lo/h-0.5));i<L&&(i+0.5)*h<=hi;i++)bk[i].push(t);
+    }
+    const reg=new Array(L);
+    for(let i=0;i<L;i++){reg[i]=cutLayer((i+0.5)*h,bk[i]);if(i%8===0){prog(0.35*i/L);await tick()}}
+    let sup=null;
+    if(c.sup!=='off'&&L>1){
+      $('msg').textContent='Berechne Stützen …';
+      const allow=h*Math.tan(Math.min(89,Math.max(0,c.sang))*Math.PI/180),zg=Math.max(0,Math.round(c.sz/h)),ov=[];
+      for(let j=0;j<L;j++){
+        {const o=j&&reg[j].length?diff(reg[j],offs(reg[j-1],allow)).filter(q=>Math.abs(CL.Clipper.Area(q))>0.02*S*S):[];ov[j]=o.length?inter(offs(o,allow+0.05),reg[j]):[]}
+        if(j%8===0){prog(0.35+0.15*j/L);await tick()}
+      }
+      sup=Array.from({length:L},()=>[]);
+      let carry=[];
+      for(let i=L-2;i>=0;i--){
+        const add=ov[i+1+zg]||[];
+        if(add.length)carry=uni(carry,add);
+        if(!carry.length)continue;
+        sup[i]=diff(carry,offs(reg[i],c.sxy));
+        carry=diff(carry,reg[i]);
+        if(i%8===0){prog(0.5+0.1*(L-i)/L);await tick()}
+      }
+      if(c.sup==="bed"){let cum=[];for(let i=0;i<L;i++){if(reg[i].length)cum=uni(cum,reg[i]);if(sup[i].length&&cum.length)sup[i]=diff(sup[i],offs(cum,c.sxy))}}
+      for(let i=0;i<L;i++)sup[i]=offs(offs(sup[i],-w*0.6),w*0.6).filter(q=>Math.abs(CL.Clipper.Area(q))>4*w*w*S*S);
+    }
+    $('msg').textContent='Erzeuge Wände und Füllung …';
+    const layers=[];let pos=[0,0];
+    for(let i=0;i<L;i++){
+      const R=reg[i],moves=[],SU=sup?sup[i]:[];
+      if(i===0&&c.adh==='brim'&&(R.length||SU.length)){
+        const base=uni(R,SU).filter(q=>CL.Clipper.Orientation(q)),n=Math.max(1,Math.round(c.brimw/w));
+        for(let k=n-1;k>=0;k--){const[o,p]=orderLoops(offs(base,w/2+k*w).filter(q=>CL.Clipper.Orientation(q)),pos);pos=p;o.forEach(q=>moves.push([0,q]))}
+      }
+      if(i===0&&c.adh==='skirt'&&c.skirt>0&&(R.length||SU.length)){
+        let sk=offs(uni(R,SU),3);
+        for(let k=0;k<c.skirt;k++){const[o,p]=orderLoops(offs(sk,k*w),pos);pos=p;o.forEach(q=>moves.push([0,q]))}
+      }
+      const walls=[];for(let k=0;k<c.walls;k++){const p=offs(R,-(w/2+k*w));if(!p.length)break;walls.push(p)}
+      for(let k=walls.length-1;k>=0;k--){const[o,p]=orderLoops(walls[k],pos);pos=p;o.forEach(q=>moves.push([k?2:1,q]))}
+      const inner=walls.length===c.walls?offs(R,-(c.walls*w-0.15*w)):[];
+      let solid=[];
+      if(inner.length){
+        const cover=(a,b)=>{if(a<0||b>=L)return[];let r=reg[a];for(let j=a+1;j<=b&&r.length;j++)r=inter(r,reg[j]);return r};
+        const st=c.top>0?diff(inner,cover(i+1,i+c.top)):[],sb=c.bot>0?diff(inner,cover(i-c.bot,i-1)):[];
+        solid=st.length||sb.length?offs(offs(uni(st,sb),-w*0.4),w*0.4):[];
+        solid=inter(solid,inner);
+      }
+      const sparse=diff(inner,solid);
+      const ang=i%2?-Math.PI/4:Math.PI/4;
+      let[o,p]=orderLines(hatch(solid,w*S,ang),pos);pos=p;o.forEach(q=>moves.push([3,q]));
+      if(c.inf>0&&sparse.length){
+        let ls=[];
+        if(c.pat==='lines')ls=hatch(sparse,w/c.inf*S,ang);
+        else if(c.pat==='grid')ls=hatch(sparse,2*w/c.inf*S,Math.PI/4).concat(hatch(sparse,2*w/c.inf*S,-Math.PI/4));
+        else ls=[0,1,2].flatMap(k=>hatch(sparse,3*w/c.inf*S,k*Math.PI/3));
+        [o,p]=orderLines(ls,pos);pos=p;o.forEach(q=>moves.push([4,q]));
+      }
+      if(SU.length){
+        const roof=c.sroof&&i>0?diff(SU,i+2<L?inter(sup[i+1],sup[i+2]):[]):[];
+        const body=roof.length?diff(SU,roof):SU;
+        [o,p]=orderLines(hatch(body,w/Math.max(0.05,c.sden)*S,0),pos);pos=p;o.forEach(q=>moves.push([5,q]));
+        if(roof.length){[o,p]=orderLines(hatch(roof,w/0.7*S,Math.PI/2),pos);pos=p;o.forEach(q=>moves.push([6,q]))}
+      }
+      layers.push(moves);
+      if(i%4===0){prog(0.6+0.38*i/L);await tick()}
+    }
+    $('msg').textContent='Schreibe G-Code …';await tick();
+    const r=makeGcode(layers,c);gcode=r.g;
+    buildPrev(layers,h);prog(1);
+    const hh=Math.floor(r.t/3600),mi=Math.round(r.t%3600/60);
+    const dens={PLA:1.24,PETG:1.27,ABS:1.04,TPU:1.21}[c.mat]||1.24;
+    const grams=r.f*Math.PI*(c.fd/2)**2/1000*dens;
+    const sts=$('stats');sts.innerHTML='';
+    [['Druckzeit',(hh?hh+' h ':'')+mi+' min'],['Filament',(r.f/1000).toFixed(2).replace('.',',')+' m'],['Gewicht',grams.toFixed(1).replace('.',',')+' g'],['Schichten',L]].forEach(([k,v])=>{const a=document.createElement('span');a.textContent=k;const b=document.createElement('b');b.textContent=v;sts.append(a,b)});
+    sts.style.display='grid';
+    $('msg').textContent=`Fertig: ${gcode.split('\n').length.toLocaleString('de-DE')} Zeilen G-Code.`;
+    $('gbtns').style.display='flex';$('gdet').style.display='block';
+    $('gpre').textContent=gcode.split('\n').slice(0,80).join('\n');
+    setMode('prev');
+  }catch(e){console.error(e);$('msg').textContent='Fehler beim Slicen: '+e.message}
+  busy=false;$('go').disabled=false;setTimeout(()=>{$('prog').style.display='none'},600);
+}
+
+function makeGcode(layers,c){
+  const h=c.lh,w=c.lw,k=w*h/(Math.PI*(c.fd/2)**2),travel=150;
+  const g=[`; Erzeugt mit Mein 3D-Slicer`,`; Modell: ${name.replace(/[\r\n]/g,' ')}`,`; Schichthoehe ${h} mm, Linienbreite ${w} mm, Waende ${c.walls}, Fuellung ${Math.round(c.inf*100)}% ${c.pat}`,`; Material ${c.mat}`,
+    'M140 S'+c.tb,'M104 S'+c.tn,'G28','M190 S'+c.tb,'M109 S'+c.tn,'G90','M83','G92 E0','M107',
+    'G1 Z2 F3000','G1 X5 Y20 Z0.3 F5000','G1 X5 Y120 E10 F1500','G1 X5.4 Y120 F5000','G1 X5.4 Y20 E10 F1500','G1 E-'+c.ret+' F2400'];
+  let x=5.4,y=20,f=0,t=0,fil=20,lf=0;
+  const F=v=>{v=Math.round(v*60);if(v===lf)return'';lf=v;return' F'+v};
+  const n=v=>v.toFixed(3).replace(/\.?0+$/,'');
+  const move=(px,py)=>{const d=Math.hypot(px-x,py-y);if(d<0.001)return;
+    const r=d>2&&c.ret>0;if(r)g.push('G1 E-'+c.ret+F(40));
+    g.push('G0 X'+n(px)+' Y'+n(py)+F(travel));t+=d/travel;
+    if(r)g.push('G1 E'+c.ret+F(40));x=px;y=py};
+  const sp=[1,0.5,1,1,1.25,1.1,0.7];
+  g.push('G1 E'+c.ret+' F2400');
+  layers.forEach((L,i)=>{
+    const z=(i+1)*h;
+    g.push(`;LAYER:${i}`,'G0 Z'+n(z)+F(20));t+=h/20;
+    if(i===1&&c.fan>0)g.push('M106 S'+Math.round(c.fan*2.55));
+    for(const[ty,pts]of L){
+      g.push(';TYPE:'+NAMES[ty]);
+      move(pts[0][0],pts[0][1]);
+      const v=i===0?Math.min(20,c.spd):c.spd*sp[ty];
+      for(let j=1;j<pts.length;j++){const[px,py]=pts[j],d=Math.hypot(px-x,py-y);if(d<0.01)continue;const e=d*k;fil+=e;t+=d/v;g.push('G1 X'+n(px)+' Y'+n(py)+' E'+e.toFixed(5)+F(v));x=px;y=py}
+    }
+  });
+  const zEnd=Math.min(BH,(layers.length)*h+10);
+  g.push('; Ende','G1 E-'+c.ret+' F2400','G0 Z'+n(zEnd)+' F600','G0 X0 Y'+n(BD-10)+' F6000','M104 S0','M140 S0','M107','M84');
+  return{g:g.join('\n'),t:t*1.15,f:fil};
+}
+
+/* ---------- Vorschau ---------- */
+const prevG=new THREE.Group();scene.add(prevG);
+const show=NAMES.map(()=>1);
+function clearPrev(){prevG.clear();prev=null;gcode='';$('mPrev').disabled=true;$('stats').style.display='none';$('gbtns').style.display='none';$('gdet').style.display='none';setMode('model')}
+function buildPrev(layers,h){
+  prevG.clear();
+  const pos=NAMES.map(()=>[]),ends=NAMES.map(()=>[]);
+  layers.forEach((L,i)=>{const z=(i+1)*h-h/2;for(const[ty,p]of L)for(let j=1;j<p.length;j++)pos[ty].push(p[j-1][0],p[j-1][1],z,p[j][0],p[j][1],z);for(let t=0;t<NAMES.length;t++)ends[t].push(pos[t].length/3)});
+  const objs=pos.map((a,t)=>{
+    const attr=new THREE.Float32BufferAttribute(a,3);
+    const g=new THREE.BufferGeometry();g.setAttribute('position',attr);
+    const g2=new THREE.BufferGeometry();g2.setAttribute('position',attr);
+    const all=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:COLS[t],transparent:true,opacity:.55}));
+    const cur=new THREE.LineSegments(g2,new THREE.LineBasicMaterial({color:new THREE.Color(COLS[t]).lerp(new THREE.Color(0xffffff),.55)}));
+    prevG.add(all,cur);return{all,cur};
+  });
+  prev={objs,ends,n:layers.length};
+  const s=$('layer');s.max=layers.length;s.value=layers.length;
+  $('mPrev').disabled=false;drawLayer();
+}
+function drawLayer(){
+  if(!prev)return;
+  const i=Math.min(prev.n,Math.max(1,+$('layer').value||1))-1;
+  $('lay').textContent=`Schicht ${i+1} / ${prev.n} · Z ${((i+1)*cfg().lh).toFixed(2).replace('.',',')} mm`;
+  prev.objs.forEach((o,t)=>{const e=prev.ends[t],a=i?e[i-1]:0;o.all.geometry.setDrawRange(0,a);o.cur.geometry.setDrawRange(a,e[i]-a);o.all.visible=o.cur.visible=!!show[t]});
+}
+$('legend').innerHTML=NAMES.map((n,t)=>`<button aria-pressed="true" data-t="${t}"><i style="background:#${COLS[t].toString(16).padStart(6,'0')}"></i>${n}</button>`).join('');
+$('legend').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=+b.dataset.t;show[t]=!show[t];b.setAttribute('aria-pressed',!!show[t]);drawLayer()});
+function setMode(m){
+  const p=m==='prev'&&prev;
+  mesh.visible=!p;prevG.visible=!!p;
+  $('mModel').setAttribute('aria-pressed',!p);$('mPrev').setAttribute('aria-pressed',!!p);
+  $('bar').style.display=p?'block':'none';
+}
+
+/* ---------- Bedienung ---------- */
+$('mModel').onclick=()=>setMode('model');
+$('mPrev').onclick=()=>setMode('prev');
+$('layer').addEventListener('input',drawLayer);
+addEventListener('keydown',e=>{if(!prev||prevG.visible===false||/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;const s=$('layer');if(e.key==='ArrowUp'){s.value=+s.value+1;drawLayer();e.preventDefault()}if(e.key==='ArrowDown'){s.value=+s.value-1;drawLayer();e.preventDefault()}});
+$('go').onclick=slice;
+$('scale').addEventListener('change',applyT);
+document.querySelectorAll('[data-rot]').forEach(b=>b.onclick=()=>{const a=b.dataset.rot,m=new THREE.Matrix4();m['makeRotation'+a.toUpperCase()](Math.PI/2);rot.premultiply(m);applyT()});
+$('reset').onclick=()=>{rot.identity();$('scale').value=100;applyT()};
+$('prof').addEventListener('change',e=>{$('lh').value=e.target.value;clearPrev()});
+const MATS={PLA:[210,60,100],PETG:[240,80,40],ABS:[245,100,0],TPU:[225,50,60]};
+$('adh').addEventListener('change',e=>{$('fskirt').hidden=e.target.value!=='skirt';$('fbrim').hidden=e.target.value!=='brim'});
+$('mat').addEventListener('change',e=>{const[a,b,f]=MATS[e.target.value];$('tn').value=a;$('tb').value=b;$('fan').value=f});
+$('bed').addEventListener('change',e=>{[BW,BD,BH]=e.target.value.split(',').map(Number);buildBed();applyT()});
+['lh','lw','walls','top','bot','inf','pat','skirt','adh','brimw','sup','sang','sden','sz','sxy','sroof'].forEach(id=>$(id).addEventListener('change',()=>{if(prev){clearPrev();$('msg').textContent='Einstellungen geändert – bitte neu slicen.'}}));
+$('sample').addEventListener('change',e=>{const s=samples[e.target.value];if(!s)return;setModel(s[1](),s[0]);e.target.value='';slice()});
+async function loadFile(f){
+  if(!f)return;
+  try{$('msg').textContent='Lese '+f.name+' …';const b=await f.arrayBuffer();setModel(/\.obj$/i.test(f.name)?parseOBJ(b):parseSTL(b),f.name.replace(/\.(stl|obj)$/i,''));$('msg').textContent='Modell geladen. Einstellungen prüfen und „Slicen“ drücken.'}
+  catch(e){$('msg').textContent='Konnte Datei nicht lesen: '+e.message}
+}
+$('file').addEventListener('change',e=>{loadFile(e.target.files[0]);e.target.value=''});
+const vw=$('vpw');let dc=0;
+vw.addEventListener('dragenter',e=>{e.preventDefault();dc++;$('drop').style.display='grid'});
+vw.addEventListener('dragleave',()=>{if(--dc<=0){dc=0;$('drop').style.display='none'}});
+vw.addEventListener('dragover',e=>e.preventDefault());
+vw.addEventListener('drop',e=>{e.preventDefault();dc=0;$('drop').style.display='none';loadFile(e.dataTransfer.files[0])});
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(gcode);$('msg').textContent='G-Code in die Zwischenablage kopiert.'}catch{$('msg').textContent='Kopieren wurde vom Browser abgelehnt.'}};
+$('dl').onclick=async()=>{
+  if(!dl||!gcode)return;
+  const fn=(name||'modell').replace(/[^\w\-äöüÄÖÜß]+/g,'_')+'.gcode';
+  try{await dl.save({filename:fn,data:gcode});$('msg').textContent='Gespeichert: '+fn}
+  catch(e){$('msg').textContent='Speichern abgebrochen.'}
+};
+window.claude?.use?.('downloads').then(d=>{dl=d;if(d)$('dl').style.display=''}).catch(()=>{});
+
+buildBed();
+setModel(vase(),'Gedrehte Vase');
+slice();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body></html>
