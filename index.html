@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="3D-Slicer">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="claude:search" content="Ein eigener 3D-Druck-Slicer im Browser: STL- oder OBJ-Modell laden, drehen und skalieren, in Schichten schneiden und druckfertigen G-Code erzeugen. Schichthöhe, Wände, Füllmuster, Stützstrukturen, Skirt oder Brim, Temperaturen und Geschwindigkeit sind einstellbar; eine 3D-Vorschau zeigt jede Schicht mit Außenwand, Innenwand, Füllung und Stützen farbig. Mit Sternebewertung über GitHub. Ähnlich wie Cura oder PrusaSlicer, dunkles Druckbett mit orangefarbenem Filament.">
+<meta name="claude:search" content="Ein eigener 3D-Druck-Slicer im Browser: STL-, 3MF- oder OBJ-Modell laden, drehen und skalieren, in Schichten schneiden und druckfertigen G-Code erzeugen. Schichthöhe, Wände, Füllmuster, Stützstrukturen, Skirt oder Brim, Temperaturen und Geschwindigkeit sind einstellbar, dazu Druckerprofile, Kalibriertests und eine Druckprüfung; eine 3D-Vorschau zeigt jede Schicht mit Außenwand, Innenwand, Füllung und Stützen farbig. Besucher können ihn mit Sternen über GitHub bewerten. Ähnlich wie Cura oder PrusaSlicer, dunkles Druckbett mit orangefarbenem Filament.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -62,6 +62,15 @@ aside .pri{background:var(--acc);color:#15181c;border-color:var(--acc);width:100
 #legend button i{width:10px;height:10px;border-radius:2px}
 #legend button[aria-pressed=false]{opacity:.45}
 input[type=range]{width:100%;accent-color:var(--acc);height:32px}
+.f input[type=text]{width:100%}
+textarea{width:100%;min-height:120px;font:12px/1.4 ui-monospace,monospace;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:8px}
+aside details .f:first-of-type{margin-top:10px}
+.wide{grid-template-columns:minmax(0,1fr) 170px}
+#check{list-style:none;margin:10px 0 0;padding:0;font-size:14px}
+#check li{padding:7px 0 7px 22px;border-top:1px solid var(--line);position:relative}
+#check li::before{content:"";position:absolute;left:2px;top:13px;width:10px;height:10px;border-radius:50%;background:#2ea568}
+#check li.w::before{background:#e8443a}#check li.i::before{background:#5b8def}
+#ctab{margin:8px 0;font-size:14px;width:100%;border-collapse:collapse}#ctab td{border-top:1px solid var(--line);padding:4px 0}#ctab td+td{text-align:right;font-weight:600}
 #rate{position:fixed;inset:0;background:#0009;display:grid;place-items:center;padding:16px;z-index:9}
 #rate>div{background:var(--bg);color:var(--ink);border-radius:14px;padding:20px;width:min(420px,100%);box-shadow:0 20px 60px #0008}
 #rate h2{font-size:22px;margin:0 0 6px}
@@ -80,13 +89,13 @@ input[type=range]{width:100%;accent-color:var(--acc);height:32px}
 pre{overflow:auto;max-height:220px;font-size:12px;background:var(--panel);padding:8px;border-radius:7px;margin:8px 0 0}
 details summary{cursor:pointer;color:var(--mute);font-size:14px;margin-top:8px}
 .hint{font-size:13px;color:#9aa4af;margin-top:4px}
-@media(max-width:820px){main{grid-template-columns:1fr;grid-template-rows:62vh auto}#vpw{order:-1}aside{border-right:0}#stats{font-size:13px;padding:8px 10px}#stats b{font-size:16px}}
+@media(max-width:820px){main{grid-template-columns:1fr;grid-template-rows:62vh auto}#vpw{order:-1}aside{border-right:0}#stats{font-size:13px;padding:8px 10px;top:60px}#bar .hint{display:none}#stats b{font-size:16px}#legend{flex-wrap:nowrap;overflow-x:auto;width:100%}#legend button{flex:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <header>
   <h1><i></i>Mein 3D-Slicer</h1>
   <label class="btn pri" for="file">Modell öffnen</label>
-  <input id="file" type="file" accept=".stl,.obj" hidden>
+  <input id="file" type="file" accept=".stl,.obj,.3mf" hidden>
   <select id="sample" aria-label="Beispielmodell">
     <option value="">Beispiel laden …</option>
     <option value="vase">Gedrehte Vase</option>
@@ -99,6 +108,26 @@ details summary{cursor:pointer;color:var(--mute);font-size:14px;margin-top:8px}
 <main>
 <aside>
   <section>
+    <h2>Drucker &amp; Filament</h2>
+    <div class="f wide"><label for="drk">Drucker</label><select id="drk"><option value="sv08">Sovol SV08</option><option value="a1">Bambu Lab A1</option><option value="p2s">Bambu Lab P2S</option><option value="h2c">Bambu Lab H2C</option><option value="g220">Andere 220 × 220 × 250</option><option value="g256">Andere 256 × 256 × 256</option><option value="g180">Andere 180 × 180 × 180</option><option value="g300">Andere 300 × 300 × 400</option></select></div>
+    <div class="f wide"><label for="mat">Filament</label><select id="mat"></select></div>
+    <div class="info" id="calinfo"></div>
+    <details><summary>Temperatur, Fluss und Rückzug</summary>
+    <div class="f"><label for="tn">Düse (°C)</label><input id="tn" type="number" value="215" min="150" max="320" step="5"></div><div class="f"><label for="tn1">Düse 1. Schicht (°C)</label><input id="tn1" type="number" value="220" min="150" max="320" step="5"></div><div class="f"><label for="tb">Bett (°C)</label><input id="tb" type="number" value="60" min="0" max="130" step="5"></div><div class="f"><label for="fan">Lüfter (%)</label><input id="fan" type="number" value="100" min="0" max="100" step="5"></div><div class="f"><label for="flow">Fluss (%)</label><input id="flow" type="number" value="100" min="80" max="120" step="0.5"></div><div class="f"><label for="pa">Pressure Advance</label><input id="pa" type="number" value="0" min="0" max="1" step="0.005"></div><div class="f"><label for="mf">Max. Volumenstrom (mm³/s)</label><input id="mf" type="number" value="15" min="1" max="60" step="0.5"></div><div class="f"><label for="ret">Rückzug (mm)</label><input id="ret" type="number" value="0.8" min="0" max="10" step="0.1"></div><div class="f"><label for="hop">Z-Hub beim Leerweg (mm)</label><input id="hop" type="number" value="0.2" min="0" max="2" step="0.1"></div><div class="f"><label for="fd">Filament-Ø (mm)</label><select id="fd"><option value="1.75">1,75</option><option value="2.85">2,85</option></select></div>
+    <div class="info">Pressure Advance 0 heißt: Der Wert im Drucker bleibt unverändert.</div>
+    </details>
+    <details><summary>Eigenes Filament speichern</summary>
+    <div class="f wide"><label for="fname">Name</label><input id="fname" type="text" maxlength="40" placeholder="z. B. PLA Matt Schwarz"></div>
+    <div class="row"><button id="fsave">Werte speichern</button><button id="fdel">Zurücksetzen / löschen</button></div>
+    <div class="info">Ohne Name werden die Werte für das gewählte Filament und diesen Drucker gespeichert. Nur in diesem Browser.</div>
+    </details>
+    <details><summary>Start- und End-G-Code</summary>
+    <div class="info" id="ginfo"></div>
+    <label class="info" for="gs">Start · {bett}, {duese} werden ersetzt</label><textarea id="gs" spellcheck="false"></textarea>
+    <label class="info" for="ge">Ende</label><textarea id="ge" spellcheck="false"></textarea>
+    </details>
+  </section>
+  <section>
     <h2>Modell</h2>
     <div class="info" id="minfo">Lädt …</div>
     <div class="f"><label for="scale">Skalierung (%)</label><input id="scale" type="number" value="100" min="1" max="2000" step="1"></div>
@@ -108,17 +137,17 @@ details summary{cursor:pointer;color:var(--mute);font-size:14px;margin-top:8px}
   </section>
   <section>
     <h2>Qualität</h2>
-    <div class="f"><label for="prof">Profil</label><select id="prof"><option value="0.12">Fein 0,12</option><option value="0.2" selected>Standard 0,20</option><option value="0.28">Schnell 0,28</option></select></div>
-    <div class="f"><label for="lh">Schichthöhe (mm)</label><input id="lh" type="number" value="0.2" min="0.04" max="0.6" step="0.02"></div>
-    <div class="f"><label for="lw">Linienbreite (mm)</label><input id="lw" type="number" value="0.42" min="0.2" max="1.2" step="0.01"></div>
-    <div class="f"><label for="spd">Geschwindigkeit (mm/s)</label><input id="spd" type="number" value="60" min="5" max="400" step="5"></div>
+    <div class="f wide"><label for="prof">Ziel</label><select id="prof"><option value="fein">Sehr fein 0,12</option><option value="gut" selected>Sehr gut 0,16</option><option value="std">Ausgewogen 0,20</option><option value="fast">Schnell 0,28</option></select></div><div class="f"><label for="lh">Schichthöhe (mm)</label><input id="lh" type="number" value="0.16" min="0.04" max="0.6" step="0.02"></div><div class="f"><label for="ada">Adaptive Schichthöhe</label><select id="ada"><option value="1" selected>Ja</option><option value="0">Nein</option></select></div><div class="f"><label for="lh1">Erste Schicht (mm)</label><input id="lh1" type="number" value="0.2" min="0.1" max="0.4" step="0.02"></div><div class="f"><label for="lw">Linienbreite (mm)</label><input id="lw" type="number" value="0.42" min="0.2" max="1.2" step="0.01"></div><div class="f"><label for="seam">Naht</label><select id="seam"><option value="eck" selected>In Ecken</option><option value="back">Hinten</option><option value="near">Kurzer Weg</option></select></div><div class="f"><label for="scarf">Schräge Naht (Test)</label><select id="scarf"><option value="1">Ja</option><option value="0" selected>Nein</option></select></div><div class="f"><label for="iron">Oberseite glätten</label><select id="iron"><option value="1">Ja</option><option value="0" selected>Nein</option></select></div>
+    <details><summary>Geschwindigkeit und Kühlung</summary>
+    <div class="f"><label for="vo">Außenwand (mm/s)</label><input id="vo" type="number" value="80" min="5" max="500" step="5"></div><div class="f"><label for="vi">Innenwand (mm/s)</label><input id="vi" type="number" value="160" min="5" max="500" step="5"></div><div class="f"><label for="vf">Füllung (mm/s)</label><input id="vf" type="number" value="180" min="5" max="500" step="5"></div><div class="f"><label for="vs">Massiv (mm/s)</label><input id="vs" type="number" value="140" min="5" max="500" step="5"></div><div class="f"><label for="vt">Deckfläche (mm/s)</label><input id="vt" type="number" value="80" min="5" max="500" step="5"></div><div class="f"><label for="v1">Erste Schicht (mm/s)</label><input id="v1" type="number" value="35" min="5" max="150" step="5"></div><div class="f"><label for="vov">Überhang (mm/s)</label><input id="vov" type="number" value="20" min="5" max="100" step="5"></div><div class="f"><label for="ao">Beschleunigung außen (mm/s²)</label><input id="ao" type="number" value="2000" min="100" max="20000" step="100"></div><div class="f"><label for="ai">Beschleunigung innen (mm/s²)</label><input id="ai" type="number" value="5000" min="100" max="20000" step="100"></div><div class="f"><label for="tl">Mindestzeit je Schicht (s)</label><input id="tl" type="number" value="8" min="0" max="60" step="1"></div>
+    </details>
   </section>
   <section>
     <h2>Wände &amp; Füllung</h2>
-    <div class="f"><label for="walls">Wandlinien</label><input id="walls" type="number" value="2" min="1" max="10" step="1"></div>
-    <div class="f"><label for="top">Deckschichten</label><input id="top" type="number" value="4" min="0" max="20" step="1"></div>
-    <div class="f"><label for="bot">Bodenschichten</label><input id="bot" type="number" value="4" min="0" max="20" step="1"></div>
-    <div class="f"><label for="inf">Fülldichte (%)</label><input id="inf" type="number" value="20" min="0" max="100" step="5"></div>
+    <div class="f"><label for="walls">Wandlinien</label><input id="walls" type="number" value="3" min="1" max="10" step="1"></div>
+    <div class="f"><label for="top">Deckschichten</label><input id="top" type="number" value="6" min="0" max="20" step="1"></div>
+    <div class="f"><label for="bot">Bodenschichten</label><input id="bot" type="number" value="5" min="0" max="20" step="1"></div>
+    <div class="f"><label for="inf">Fülldichte (%)</label><input id="inf" type="number" value="15" min="0" max="100" step="5"></div>
     <div class="f"><label for="pat">Füllmuster</label><select id="pat"><option value="grid">Gitter</option><option value="lines">Linien</option><option value="tri">Dreiecke</option></select></div>
   </section>
   <section>
@@ -138,22 +167,21 @@ details summary{cursor:pointer;color:var(--mute);font-size:14px;margin-top:8px}
     <div class="f"><label for="sroof">Stützdach</label><select id="sroof"><option value="1">Ja</option><option value="0">Nein</option></select></div>
   </section>
   <section>
-    <h2>Material</h2>
-    <div class="f"><label for="mat">Filament</label><select id="mat"><option value="PLA">PLA</option><option value="PETG">PETG</option><option value="ABS">ABS</option><option value="TPU">TPU</option></select></div>
-    <div class="f"><label for="tn">Düse (°C)</label><input id="tn" type="number" value="210" min="150" max="320" step="5"></div>
-    <div class="f"><label for="tb">Bett (°C)</label><input id="tb" type="number" value="60" min="0" max="130" step="5"></div>
-    <div class="f"><label for="fan">Lüfter (%)</label><input id="fan" type="number" value="100" min="0" max="100" step="5"></div>
-    <div class="f"><label for="ret">Rückzug (mm)</label><input id="ret" type="number" value="0.8" min="0" max="10" step="0.1"></div>
-    <div class="f"><label for="fd">Filament-Ø (mm)</label><select id="fd"><option value="1.75">1,75</option><option value="2.85">2,85</option></select></div>
-  </section>
-  <section>
-    <h2>Drucker</h2>
-    <div class="f"><label for="bed">Druckbett (mm)</label><select id="bed"><option value="220,220,250">220 × 220 × 250</option><option value="256,256,256">256 × 256 × 256</option><option value="180,180,180">180 × 180 × 180</option><option value="300,300,400">300 × 300 × 400</option></select></div>
+    <h2>Kalibrieren</h2>
+    <div class="info">Der größte Hebel für gute Drucke. Reihenfolge: Temperatur, Volumenstrom, Pressure Advance, Fluss.</div>
+    <div class="f wide"><label for="ct">Test</label><select id="ct"><option value="temp">1 · Temperatur</option><option value="mf">2 · Volumenstrom</option><option value="pa">3 · Pressure Advance</option><option value="flow">4 · Fluss</option></select></div>
+    <div class="info" id="cdesc"></div>
+    <div class="row" style="margin:8px 0"><button id="cgo">Testdruck erzeugen</button></div>
+    <table id="ctab"></table>
+    <div class="f"><label for="cval" id="clab">Messwert</label><input id="cval" type="number" step="0.01" min="0"></div>
+    <div class="row"><button id="csave">Übernehmen und speichern</button></div>
+    <div class="info" id="cmsg"></div>
   </section>
   <section style="border:0">
     <button class="pri" id="go">Slicen</button>
     <div id="prog"><i></i></div>
-    <div id="msg" class="info"></div>
+    <div id="msg" class="info" role="status"></div>
+    <ul id="check"></ul>
     <div class="row" id="gbtns" style="display:none;margin-top:8px">
       <button id="dl" style="display:none">G-Code speichern</button>
       <button id="copy">G-Code kopieren</button>
@@ -170,7 +198,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:14px;margin-top:8px}
     <input id="layer" type="range" min="1" max="1" value="1" aria-label="Schicht">
     <div class="hint">Pfeiltasten ↑ ↓ wechseln die Schicht · Ziehen dreht, Rad zoomt</div>
   </div>
-  <div class="ov" id="drop">STL oder OBJ hier ablegen</div>
+  <div class="ov" id="drop">STL, 3MF oder OBJ hier ablegen</div>
 </div>
 </main>
 <div id="rate" hidden role="dialog" aria-modal="true" aria-labelledby="rateT">
@@ -195,7 +223,8 @@ details summary{cursor:pointer;color:var(--mute);font-size:14px;margin-top:8px}
 const $=id=>document.getElementById(id);
 const CL=ClipperLib,S=1000;
 const NF=CL.PolyFillType.pftNonZero;
-let BW=220,BD=220,BH=250;
+let BW=350,BD=350,BH=345;
+let cal=null; // aktiver Kalibriertest
 let baseGeo=null,name='',tris=null,rot=new THREE.Matrix4(),gcode='',prev=null,busy=false,dl=null;
 
 /* ---------- Szene ---------- */
@@ -245,6 +274,50 @@ function parseOBJ(buf){
   if(!a.length)throw new Error('Keine Flächen in der Datei gefunden.');
   return fromArr(a);
 }
+/* 3MF lesen: ZIP entpacken, Objekte, Komponenten und Transformationen auflösen */
+async function unzip(buf){
+  const dv=new DataView(buf),u8=new Uint8Array(buf);let e=buf.byteLength-22;
+  while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw new Error('Keine gültige 3MF-Datei.');
+  const out={};let o=dv.getUint32(e+16,true);
+  for(let i=dv.getUint16(e+10,true);i>0;i--){
+    const m=dv.getUint16(o+10,true),cs=dv.getUint32(o+20,true),nl=dv.getUint16(o+28,true),xl=dv.getUint16(o+30,true),cl=dv.getUint16(o+32,true),lo=dv.getUint32(o+42,true);
+    const n=new TextDecoder().decode(u8.subarray(o+46,o+46+nl));
+    out[n.replace(/^\//,'').toLowerCase()]=async()=>{
+      const st=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true),d=u8.subarray(st,st+cs);
+      if(m===0)return new TextDecoder().decode(d);
+      if(m!==8)throw new Error('Unbekannte Komprimierung in der 3MF-Datei.');
+      return new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    };
+    o+=46+nl+xl+cl;
+  }
+  return out;
+}
+async function parse3MF(buf){
+  const zip=await unzip(buf),docs={};
+  const main=Object.keys(zip).find(n=>n==='3d/3dmodel.model')||Object.keys(zip).find(n=>n.endsWith('.model'));
+  if(!main)throw new Error('Kein Modell in der 3MF-Datei gefunden.');
+  const kids=(n,t)=>[...n.children].filter(c=>c.localName===t);
+  const attr=(n,t)=>{for(const a of n.attributes)if(a.localName===t)return a.value;return null};
+  const load=async p=>{p=p.replace(/^\//,'').toLowerCase();if(docs[p])return docs[p];if(!zip[p])throw new Error('Teil fehlt in der 3MF-Datei.');
+    const x=new DOMParser().parseFromString(await zip[p](),'text/xml'),ob={};for(const r of kids(x.documentElement,'resources'))for(const o of kids(r,'object'))ob[attr(o,'id')]=o;return docs[p]={x,ob,p}};
+  const mat=t=>{const m=new THREE.Matrix4();if(t){const a=t.trim().split(/\s+/).map(Number);if(a.length===12)m.set(a[0],a[3],a[6],a[9],a[1],a[4],a[7],a[10],a[2],a[5],a[8],a[11],0,0,0,1)}return m};
+  const pos=[],v=new THREE.Vector3();
+  const add=async(d,id,m,depth)=>{
+    const o=d.ob[id];if(!o||depth>12)return;
+    if(/support/.test(attr(o,'type')||''))return;
+    for(const me of kids(o,'mesh')){
+      const V=[...kids(me,'vertices')[0].children].map(q=>{v.set(+attr(q,'x'),+attr(q,'y'),+attr(q,'z')).applyMatrix4(m);return[v.x,v.y,v.z]});
+      for(const t of kids(me,'triangles')[0].children)for(const k of['v1','v2','v3']){const q=V[+attr(t,k)];pos.push(q[0],q[1],q[2])}
+    }
+    for(const cs of kids(o,'components'))for(const c of kids(cs,'component')){const p=attr(c,'path');await add(p?await load(p):d,attr(c,'objectid'),m.clone().multiply(mat(attr(c,'transform'))),depth+1)}
+  };
+  const d=await load(main);
+  for(const b of kids(d.x.documentElement,'build'))for(const it of kids(b,'item')){const p=attr(it,'path');await add(p?await load(p):d,attr(it,'objectid'),mat(attr(it,'transform')),0)}
+  if(!pos.length)throw new Error('Keine Dreiecke in der 3MF-Datei gefunden.');
+  const u=d.x.documentElement.getAttribute('unit'),sc={micron:.001,centimeter:10,inch:25.4,foot:304.8,meter:1000}[u]||1;
+  return fromArr(sc===1?pos:pos.map(q=>q*sc));
+}
 function vase(){
   const N=96,H=70,M=70,F=2.4,pos=[];
   const P=(th,z,o)=>{const t=th+z*0.012,R=(20+7*Math.sin(z/H*Math.PI*1.1))*(1+0.09*Math.cos(6*th))-o;return[R*Math.cos(t),R*Math.sin(t),z]};
@@ -265,10 +338,11 @@ const samples={vase:['Gedrehte Vase',vase],cube:['Kalibrierwürfel',()=>new THRE
 
 function setModel(g,n){
   g.deleteAttribute('normal');g.deleteAttribute('uv');
-  baseGeo=g;name=n;rot.identity();applyT();
+  baseGeo=g;name=n;cal=null;rot.identity();applyT();
 }
 function applyT(){
   if(!baseGeo)return;
+  if(busy)stop=true;
   const s=Math.max(0.01,(+$('scale').value||100)/100);
   const g=baseGeo.clone().applyMatrix4(new THREE.Matrix4().makeScale(s,s,s).premultiply(rot));
   g.computeBoundingBox();const b=g.boundingBox;
@@ -347,16 +421,52 @@ function hatch(reg,sp,ang){
 /* ---------- Pfade ordnen ---------- */
 const mm=p=>p.map(q=>[q.X/S,q.Y/S]);
 const d2=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2;
-function orderLoops(paths,pos){
-  const res=[],left=paths.map(mm);
+/* Nahtpunkt eines Umrisses: Ecke (Innenecke bevorzugt) oder hinterster Punkt */
+function seamAt(p,mode){
+  let back=0;for(let j=1;j<p.length;j++)if(p[j][1]>p[back][1]+1e-6)back=j;
+  if(mode==='back')return{j:back,round:true};
+  const n=p.length;let best=-1,bs=-1/0;
+  for(let j=0;j<n;j++){
+    let a=j,b=j,k=0;
+    do a=(a+n-1)%n;while(d2(p[a],p[j])<.36&&++k<n);k=0;
+    do b=(b+1)%n;while(d2(p[b],p[j])<.36&&++k<n);
+    const ux=p[j][0]-p[a][0],uy=p[j][1]-p[a][1],vx=p[b][0]-p[j][0],vy=p[b][1]-p[j][1];
+    const turn=Math.atan2(ux*vy-uy*vx,ux*vx+uy*vy);
+    if(Math.abs(turn)<.6)continue;
+    const sc=p[j][1]+p[j][0]*.01+(turn<0?15:0);if(sc>bs){bs=sc;best=j}
+  }
+  return best<0?{j:back,round:true}:{j:best,round:false};
+}
+function orderLoops(paths,pos,mode='near'){
+  const res=[];let left=paths.map(q=>({p:mm(q)}));
+  if(mode!=='near')left.forEach(o=>Object.assign(o,seamAt(o.p,mode)));
   while(left.length){
     let bi=0,bj=0,bd=1/0;
-    left.forEach((p,i)=>p.forEach((q,j)=>{const d=d2(q,pos);if(d<bd){bd=d;bi=i;bj=j}}));
-    const p=left.splice(bi,1)[0],r=p.slice(bj).concat(p.slice(0,bj));r.push(r[0]);
-    res.push(r);pos=r[r.length-1];
+    left.forEach((o,i)=>{if(mode==='near')o.p.forEach((q,j)=>{const d=d2(q,pos);if(d<bd){bd=d;bi=i;bj=j}});else{const d=d2(o.p[o.j],pos);if(d<bd){bd=d;bi=i;bj=o.j}}});
+    const o=left.splice(bi,1)[0],r=o.p.slice(bj).concat(o.p.slice(0,bj));r.push(r[0].slice());
+    r.round=!!o.round;res.push(r);pos=r[r.length-1];
   }
   return [res,pos];
 }
+/* Überhänge an Wandlinien markieren: q[2] = 0 normal, 1 leicht, 2 stark */
+const inside=(x,y,reg)=>{let c=0;const pt={X:Math.round(x*S),Y:Math.round(y*S)};for(const p of reg)if(CL.Clipper.PointInPolygon(pt,p)!==0)c++;return c%2===1};
+function markOverhang(pts,prevReg,safe,box){
+  const out=[pts[0]];out.round=pts.round;
+  const near=(x,y)=>box.some(b=>x>=b[0]&&x<=b[2]&&y>=b[1]&&y<=b[3]);
+  for(let j=1;j<pts.length;j++){
+    const a=pts[j-1],b=pts[j],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(L/1.5));let last=-1;
+    for(let k=1;k<=n;k++){
+      const t=(k-.5)/n,x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;
+      const lv=!near(x,y)||inside(x,y,safe)?0:inside(x,y,prevReg)?1:2;
+      const q=[a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n,lv];
+      if(lv===last)out[out.length-1]=q;else out.push(q);last=lv;
+    }
+  }
+  return out;
+}
+const boxes=(reg,m)=>reg.map(p=>{let a=1/0,b=1/0,c=-1/0,d=-1/0;for(const q of p){a=Math.min(a,q.X);b=Math.min(b,q.Y);c=Math.max(c,q.X);d=Math.max(d,q.Y)}return[a/S-m,b/S-m,c/S+m,d/S+m]});
+const area=r=>r.reduce((a,p)=>a+CL.Clipper.Area(p),0)/S/S;
+const big=(r,a)=>r.filter(q=>Math.abs(CL.Clipper.Area(q))>a*S*S);
 function orderLines(paths,pos){
   const res=[],left=paths.map(mm).filter(p=>p.length>1);
   while(left.length){
@@ -368,34 +478,84 @@ function orderLines(paths,pos){
 }
 
 /* ---------- Slicen ---------- */
-const NAMES=['Skirt/Brim','Außenwand','Innenwand','Massiv','Füllung','Stütze','Stützdach'];
-const COLS=[0x8a939e,0xff6a13,0xffc23d,0xe8443a,0x2ec4b6,0x5b8def,0xb9d2ff];
-const tick=()=>new Promise(r=>setTimeout(r));
-function cfg(){const n=id=>+$(id).value;return{lh:Math.max(0.04,n('lh')),lw:Math.max(0.1,n('lw')),spd:Math.max(5,n('spd')),walls:Math.max(1,Math.round(n('walls'))),top:Math.round(n('top')),bot:Math.round(n('bot')),inf:Math.min(100,Math.max(0,n('inf')))/100,pat:$('pat').value,skirt:Math.round(n('skirt')),adh:$('adh').value,brimw:Math.max(0,n('brimw')),tn:n('tn'),tb:n('tb'),fan:n('fan'),ret:n('ret'),fd:n('fd'),mat:$('mat').value,sup:$('sup').value,sang:n('sang'),sden:Math.min(100,Math.max(1,n('sden')))/100,sz:Math.max(0,n('sz')),sxy:Math.max(0,n('sxy')),sroof:$('sroof').value==='1'}}
+const NAMES=['Skirt/Brim','Außenwand','Innenwand','Massiv','Füllung','Stütze','Stützdach','Deckfläche','Glätten'];
+const COLS=[0x8a939e,0xff6a13,0xffc23d,0xe8443a,0x2ec4b6,0x5b8def,0xb9d2ff,0xf59ac0,0xffffff];
+const IRON=.15; // Linienabstand beim Glätten in mm
+let stop=false,again=false; // laufendes Slicen abbrechen, danach neu starten
+const ABORT={};
+const tick=()=>new Promise((r,x)=>setTimeout(()=>stop?x(ABORT):r()));
+const de=(v,n=1)=>v.toFixed(n).replace('.',',');
+function cfg(){
+  const n=id=>+$(id).value||0,int=(id,a)=>Math.max(a,Math.round(n(id))),mn=(id,a)=>Math.max(a,n(id));
+  const c={lh:mn('lh',.04),lh1:mn('lh1',.08),lw:mn('lw',.1),ada:$('ada').value==='1',seam:$('seam').value,scarf:$('scarf').value==='1',iron:$('iron').value==='1',
+    vo:mn('vo',5),vi:mn('vi',5),vf:mn('vf',5),vs:mn('vs',5),vt:mn('vt',5),v1:mn('v1',5),vov:mn('vov',5),ao:mn('ao',100),ai:mn('ai',100),tl:mn('tl',0),
+    walls:int('walls',1),top:int('top',0),bot:int('bot',0),inf:Math.min(100,mn('inf',0))/100,pat:$('pat').value,skirt:int('skirt',0),adh:$('adh').value,brimw:mn('brimw',0),
+    tn:n('tn'),tn1:n('tn1'),tb:n('tb'),fan:n('fan'),flow:mn('flow',50)/100,pa:mn('pa',0),mf:mn('mf',.5),ret:mn('ret',0),hop:mn('hop',0),fd:n('fd'),mat:base().k,
+    sup:$('sup').value,sang:n('sang'),sden:Math.min(100,mn('sden',1))/100,sz:mn('sz',0),sxy:mn('sxy',0),sroof:$('sroof').value==='1',prn:PRN[$('drk').value],gs:$('gs').value,ge:$('ge').value};
+  return cal?Object.assign(c,cal.cfg):c;
+}
 const prog=f=>{$('prog').style.display='block';$('prog').firstChild.style.width=(f*100).toFixed(1)+'%'};
 
+/* Schichthöhen festlegen; adaptiv: an flachen Schrägen feiner, nie gröber als eingestellt */
+function planLayers(zt,c){
+  const hmin=Math.min(.08,c.lh),hmax=c.lh,B=.1,nb=Math.ceil(zt/B)+2,steep=new Float32Array(nb);
+  if(c.ada)for(let t=0;t<tris.length;t+=9){
+    const ux=tris[t+3]-tris[t],uy=tris[t+4]-tris[t+1],uz=tris[t+5]-tris[t+2],vx=tris[t+6]-tris[t],vy=tris[t+7]-tris[t+1],vz=tris[t+8]-tris[t+2];
+    const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,l=Math.hypot(nx,ny,nz);if(!l)continue;
+    const a=Math.abs(nz)/l;if(a>.9995||a<.02)continue;
+    const lo=Math.max(0,Math.floor(Math.min(tris[t+2],tris[t+5],tris[t+8])/B)),hi=Math.min(nb-1,Math.floor(Math.max(tris[t+2],tris[t+5],tris[t+8])/B));
+    for(let b=lo;b<=hi;b++)if(a>steep[b])steep[b]=a;
+  }
+  const out=[{z:c.lh1,h:c.lh1}];let z=c.lh1,h=c.lh;
+  while(out.length<20000){
+    let nh=c.lh;
+    if(c.ada){
+      let a=0;for(let b=Math.floor(z/B),e=Math.min(nb-1,Math.floor((z+hmax)/B));b<=e;b++)a=Math.max(a,steep[b]);
+      nh=Math.max(hmin,Math.min(hmax,a?c.lh*.5/a:hmax));nh=Math.max(h-.04,Math.min(h+.02,nh));nh=Math.round(nh*100)/100;
+    }
+    const r=zt-z;
+    if(r<nh-1e-4){if(r>nh*.5&&r>=.04)out.push({z:zt,h:r});break}
+    h=nh;z=+(z+nh).toFixed(4);out.push({z,h:nh});
+  }
+  return out;
+}
+/* Offene oder mehrfach belegte Kanten im Netz zählen */
+function openEdges(){
+  const n=tris.length/9;if(n>150000)return -1;
+  const vs=new Map(),id=new Int32Array(n*3),ed=new Map(),N=n*3+1;
+  for(let i=0;i<n*3;i++){const k=Math.round(tris[i*3]*1e3)+'_'+Math.round(tris[i*3+1]*1e3)+'_'+Math.round(tris[i*3+2]*1e3);let v=vs.get(k);if(v===undefined)vs.set(k,v=vs.size);id[i]=v}
+  for(let t=0;t<n;t++){const a=id[t*3],b=id[t*3+1],d=id[t*3+2];if(a===b||b===d||a===d)continue;
+    for(const[p,q]of[[a,b],[b,d],[d,a]]){const k=p<q?p*N+q:q*N+p;ed.set(k,(ed.get(k)||0)+1)}}
+  let bad=0;for(const v of ed.values())if(v%2)bad++;return bad;
+}
+
 async function slice(){
-  if(!tris||busy)return;
-  busy=true;$('go').disabled=true;$('msg').textContent='Schneide Schichten …';
+  if(!tris)return;
+  if(busy){stop=again=true;return}
+  busy=true;stop=again=false;$('go').disabled=true;$('msg').textContent='Schneide Schichten …';
   try{
-    const c=cfg(),h=c.lh,w=c.lw,T=tris.length/9;
+    const c=cfg(),w=c.lw,T=tris.length/9,info={over:0,thin:0};
     let zt=0;for(let i=2;i<tris.length;i+=3)if(tris[i]>zt)zt=tris[i];
-    const L=Math.max(1,Math.floor(zt/h+1e-6));
+    const LY=planLayers(zt,c),L=LY.length,mid=LY.map(l=>l.z-l.h/2);
+    const first=z=>{let a=0,b=L;while(a<b){const m=(a+b)>>1;if(mid[m]<z)a=m+1;else b=m}return a};
     const bk=Array.from({length:L},()=>[]);
     for(let t=0;t<T;t++){
       const a=tris[t*9+2],b=tris[t*9+5],d=tris[t*9+8],lo=Math.min(a,b,d),hi=Math.max(a,b,d);
-      for(let i=Math.max(0,Math.ceil(lo/h-0.5));i<L&&(i+0.5)*h<=hi;i++)bk[i].push(t);
+      for(let i=first(lo);i<L&&mid[i]<=hi;i++)bk[i].push(t);
     }
     const reg=new Array(L);
-    for(let i=0;i<L;i++){reg[i]=cutLayer((i+0.5)*h,bk[i]);if(i%8===0){prog(0.35*i/L);await tick()}}
+    for(let i=0;i<L;i++){reg[i]=cutLayer(mid[i],bk[i]);if(i%8===0){prog(0.35*i/L);await tick()}}
+
+    /* Überhänge und Stützen */
+    $('msg').textContent='Prüfe Überhänge …';
+    const tan=Math.tan(Math.min(89,Math.max(0,c.sang))*Math.PI/180),zg=Math.max(0,Math.round(c.sz/c.lh)),ov=[];
+    for(let j=0;j<L;j++){
+      const allow=LY[j].h*tan,o=j&&reg[j].length?big(diff(reg[j],offs(reg[j-1],allow)),.02):[];
+      ov[j]=o.length?inter(offs(o,allow+.05),reg[j]):[];if(o.length)info.over+=area(o);
+      if(j%8===0){prog(0.35+0.15*j/L);await tick()}
+    }
     let sup=null;
-    if(c.sup!=='off'&&L>1){
-      $('msg').textContent='Berechne Stützen …';
-      const allow=h*Math.tan(Math.min(89,Math.max(0,c.sang))*Math.PI/180),zg=Math.max(0,Math.round(c.sz/h)),ov=[];
-      for(let j=0;j<L;j++){
-        {const o=j&&reg[j].length?diff(reg[j],offs(reg[j-1],allow)).filter(q=>Math.abs(CL.Clipper.Area(q))>0.02*S*S):[];ov[j]=o.length?inter(offs(o,allow+0.05),reg[j]):[]}
-        if(j%8===0){prog(0.35+0.15*j/L);await tick()}
-      }
+    if(c.sup!=='off'&&L>1&&info.over>0){
       sup=Array.from({length:L},()=>[]);
       let carry=[];
       for(let i=L-2;i>=0;i--){
@@ -406,34 +566,45 @@ async function slice(){
         carry=diff(carry,reg[i]);
         if(i%8===0){prog(0.5+0.1*(L-i)/L);await tick()}
       }
-      if(c.sup==="bed"){let cum=[];for(let i=0;i<L;i++){if(reg[i].length)cum=uni(cum,reg[i]);if(sup[i].length&&cum.length)sup[i]=diff(sup[i],offs(cum,c.sxy))}}
-      for(let i=0;i<L;i++)sup[i]=offs(offs(sup[i],-w*0.6),w*0.6).filter(q=>Math.abs(CL.Clipper.Area(q))>4*w*w*S*S);
+      if(c.sup==='bed'){let cum=[];for(let i=0;i<L;i++){if(reg[i].length)cum=uni(cum,reg[i]);if(sup[i].length&&cum.length)sup[i]=diff(sup[i],offs(cum,c.sxy))}}
+      for(let i=0;i<L;i++)sup[i]=big(offs(offs(sup[i],-w*0.6),w*0.6),4*w*w);
     }
+
     $('msg').textContent='Erzeuge Wände und Füllung …';
     const layers=[];let pos=[0,0];
     for(let i=0;i<L;i++){
       const R=reg[i],moves=[],SU=sup?sup[i]:[];
       if(i===0&&c.adh==='brim'&&(R.length||SU.length)){
-        const base=uni(R,SU).filter(q=>CL.Clipper.Orientation(q)),n=Math.max(1,Math.round(c.brimw/w));
-        for(let k=n-1;k>=0;k--){const[o,p]=orderLoops(offs(base,w/2+k*w).filter(q=>CL.Clipper.Orientation(q)),pos);pos=p;o.forEach(q=>moves.push([0,q]))}
+        const bs=uni(R,SU).filter(q=>CL.Clipper.Orientation(q)),n=Math.max(1,Math.round(c.brimw/w));
+        for(let k=n-1;k>=0;k--){const[o,p]=orderLoops(offs(bs,w/2+k*w).filter(q=>CL.Clipper.Orientation(q)),pos);pos=p;o.forEach(q=>moves.push([0,q]))}
       }
       if(i===0&&c.adh==='skirt'&&c.skirt>0&&(R.length||SU.length)){
-        let sk=offs(uni(R,SU),3);
+        const sk=offs(uni(R,SU),3);
         for(let k=0;k<c.skirt;k++){const[o,p]=orderLoops(offs(sk,k*w),pos);pos=p;o.forEach(q=>moves.push([0,q]))}
       }
+      /* Stellen, die schmaler als eine Linie sind, gehen beim Drucken verloren */
+      if(R.length&&big(diff(R,offs(offs(R,-w/2),w/2+.02)),.4).length)info.thin++;
+      /* Überhangzone dieser Schicht */
+      let mark=q=>q;
+      if(i&&R.length&&reg[i-1].length){const D=big(diff(R,offs(reg[i-1],w*.25)),.01);if(D.length){const safe=offs(reg[i-1],-w*.25),bx=boxes(D,w*2);mark=q=>markOverhang(q,reg[i-1],safe,bx)}}
       const walls=[];for(let k=0;k<c.walls;k++){const p=offs(R,-(w/2+k*w));if(!p.length)break;walls.push(p)}
-      for(let k=walls.length-1;k>=0;k--){const[o,p]=orderLoops(walls[k],pos);pos=p;o.forEach(q=>moves.push([k?2:1,q]))}
+      for(let k=walls.length-1;k>=0;k--){const[o,p]=orderLoops(walls[k],pos,k?'near':c.seam);pos=p;o.forEach(q=>moves.push([k?2:1,mark(q)]))}
       const inner=walls.length===c.walls?offs(R,-(c.walls*w-0.15*w)):[];
-      let solid=[];
+      let solid=[],topS=[];
       if(inner.length){
         const cover=(a,b)=>{if(a<0||b>=L)return[];let r=reg[a];for(let j=a+1;j<=b&&r.length;j++)r=inter(r,reg[j]);return r};
-        const st=c.top>0?diff(inner,cover(i+1,i+c.top)):[],sb=c.bot>0?diff(inner,cover(i-c.bot,i-1)):[];
+        /* Deckel und Boden nach Dicke, damit adaptive Schichten nicht zu dünn werden */
+        let u=i,d=i;const tt=c.top*c.lh-1e-3,tb=c.bot*c.lh-1e-3;
+        while(u<L&&LY[u].z-LY[i].z+LY[i].h<tt)u++;if(c.top>0&&u<L)u=Math.max(u,i)+1;
+        while(d>=0&&LY[i].z-LY[d].z+LY[d].h<tb)d--;d--;
+        const st=c.top>0?diff(inner,cover(i+1,u)):[],sb=c.bot>0?diff(inner,cover(d,i-1)):[];
         solid=st.length||sb.length?offs(offs(uni(st,sb),-w*0.4),w*0.4):[];
         solid=inter(solid,inner);
+        if(c.top>0&&solid.length){topS=i===L-1?solid:diff(solid,reg[i+1]);topS=topS.length?inter(offs(offs(topS,-w*.6),w*.6),solid):[]}
       }
-      const sparse=diff(inner,solid);
-      const ang=i%2?-Math.PI/4:Math.PI/4;
-      let[o,p]=orderLines(hatch(solid,w*S,ang),pos);pos=p;o.forEach(q=>moves.push([3,q]));
+      const sparse=diff(inner,solid),ang=i%2?-Math.PI/4:Math.PI/4;
+      let o,p;const lines=(r,sp,an,ty)=>{if(!r.length)return;[o,p]=orderLines(hatch(r,sp*S,an),pos);pos=p;o.forEach(q=>moves.push([ty,q]))};
+      lines(topS.length?diff(solid,topS):solid,w,ang,3);
       if(c.inf>0&&sparse.length){
         let ls=[];
         if(c.pat==='lines')ls=hatch(sparse,w/c.inf*S,ang);
@@ -443,68 +614,142 @@ async function slice(){
       }
       if(SU.length){
         const roof=c.sroof&&i>0?diff(SU,i+2<L?inter(sup[i+1],sup[i+2]):[]):[];
-        const body=roof.length?diff(SU,roof):SU;
-        [o,p]=orderLines(hatch(body,w/Math.max(0.05,c.sden)*S,0),pos);pos=p;o.forEach(q=>moves.push([5,q]));
-        if(roof.length){[o,p]=orderLines(hatch(roof,w/0.7*S,Math.PI/2),pos);pos=p;o.forEach(q=>moves.push([6,q]))}
+        lines(roof.length?diff(SU,roof):SU,w/Math.max(0.05,c.sden),0,5);
+        lines(roof,w/0.7,Math.PI/2,6);
       }
-      layers.push(moves);
+      lines(topS,w,ang,7);
+      if(c.iron&&topS.length)lines(offs(offs(topS,-w*1.5),w*1.3),IRON,ang+Math.PI/2,8);
+      layers.push({z:LY[i].z,h:LY[i].h,m:moves});
       if(i%4===0){prog(0.6+0.38*i/L);await tick()}
     }
     $('msg').textContent='Schreibe G-Code …';await tick();
     const r=makeGcode(layers,c);gcode=r.g;
-    buildPrev(layers,h);prog(1);
+    buildPrev(layers);prog(1);
     const hh=Math.floor(r.t/3600),mi=Math.round(r.t%3600/60);
-    const dens={PLA:1.24,PETG:1.27,ABS:1.04,TPU:1.21}[c.mat]||1.24;
-    const grams=r.f*Math.PI*(c.fd/2)**2/1000*dens;
+    const grams=r.f*Math.PI*(c.fd/2)**2/1000*base().d;
     const sts=$('stats');sts.innerHTML='';
-    [['Druckzeit',(hh?hh+' h ':'')+mi+' min'],['Filament',(r.f/1000).toFixed(2).replace('.',',')+' m'],['Gewicht',grams.toFixed(1).replace('.',',')+' g'],['Schichten',L]].forEach(([k,v])=>{const a=document.createElement('span');a.textContent=k;const b=document.createElement('b');b.textContent=v;sts.append(a,b)});
+    [['Druckzeit ca.',(hh?hh+' h ':'')+mi+' min'],['Filament',de(r.f/1000,2)+' m'],['Gewicht',de(grams)+' g'],['Schichten',L]].forEach(([k,v])=>{const a=document.createElement('span');a.textContent=k;const b=document.createElement('b');b.textContent=v;sts.append(a,b)});
     sts.style.display='grid';
     $('msg').textContent=`Fertig: ${gcode.split('\n').length.toLocaleString('de-DE')} Zeilen G-Code.`;
+    report(c,info,r,reg,LY,zt,!!sup);
     $('gbtns').style.display='flex';$('gdet').style.display='block';
     $('gpre').textContent=gcode.split('\n').slice(0,80).join('\n');
     setMode('prev');
-  }catch(e){console.error(e);$('msg').textContent='Fehler beim Slicen: '+e.message}
-  busy=false;$('go').disabled=false;setTimeout(()=>{$('prog').style.display='none'},600);
+  }catch(e){if(e===ABORT){if(!again)$('msg').textContent='Abgebrochen – bitte neu slicen.'}else{console.error(e);$('msg').textContent='Fehler beim Slicen: '+e.message}}
+  busy=false;$('go').disabled=false;setTimeout(()=>{if(!busy)$('prog').style.display='none'},600);
+  if(again)slice();
 }
 
+/* ---------- Druckprüfung ---------- */
+function report(c,info,r,reg,LY,zt,sup){
+  const R=[],add=(k,t)=>R.push([k,t]),oe=openEdges(),A=area(reg[0]);
+  if(cal)add('i','Kalibriertest aktiv: Einige Einstellungen sind dafür fest vorgegeben.');
+  if(oe>0)add('w',`Das Netz hat ${oe.toLocaleString('de-DE')} offene Kanten. Vorschau genau prüfen oder Modell reparieren.`);
+  else if(oe===0)add('','Netz ist geschlossen.');
+  if(!cal&&A<1)add('w','Die erste Schicht berührt das Bett kaum. Modell drehen.');
+  else if(c.adh!=='brim'&&!cal&&(zt/Math.sqrt(A)>3||(A<150&&zt>20)))add('w',`Kleine Standfläche (${de(A/100)} cm²) bei ${Math.round(zt)} mm Höhe: Brim einschalten.`);
+  else add('',`Standfläche ${de(A/100)} cm².`);
+  if(info.over>3&&!sup)add('w','Überhänge ohne Stützen gefunden. Stützen einschalten oder Modell drehen.');
+  else if(sup)add('i','Überhänge gefunden, Stützen eingeplant.');
+  if(info.thin>2)add('w',`In ${info.thin} Schichten gibt es Stellen, die dünner als eine Linie (${de(c.lw,2)} mm) sind. Sie werden nicht gedruckt.`);
+  if(c.lh>c.lw*.75)add('w','Schichthöhe ist zu groß für die Linienbreite (höchstens 75 %).');
+  if(r.cap)add('i',`Tempo für ${r.cap} auf ${de(c.mf)} mm³/s begrenzt, damit genug Filament schmilzt.`);
+  if(r.slow)add('i',`${r.slow} kurze Schichten werden gebremst, damit sie abkühlen.`);
+  if(r.ohm>1)add('i',`${de(r.ohm/1000)} m Wandlinien an Überhängen werden langsamer gedruckt.`);
+  if(c.ada&&LY.length>2){const h=LY.slice(1).map(l=>l.h);add('i',`Adaptive Schichten: ${de(Math.min(...h),2)} bis ${de(Math.max(...h),2)} mm.`)}
+  if(c.prn.fl==='bambu')add('w','Bambu-Drucker: Der Start-G-Code ist ein einfacher Ersatz, nicht der von Bambu Studio. Vor dem ersten Druck prüfen.');
+  $('check').innerHTML='';
+  R.sort((a,b)=>(b[0]==='w')-(a[0]==='w')).forEach(([k,t])=>{const l=document.createElement('li');l.className=k;l.textContent=t;$('check').append(l)});
+}
+
+/* ---------- G-Code ---------- */
 function makeGcode(layers,c){
-  const h=c.lh,w=c.lw,k=w*h/(Math.PI*(c.fd/2)**2),travel=150;
-  const g=[`; Erzeugt mit Mein 3D-Slicer`,`; Modell: ${name.replace(/[\r\n]/g,' ')}`,`; Schichthoehe ${h} mm, Linienbreite ${w} mm, Waende ${c.walls}, Fuellung ${Math.round(c.inf*100)}% ${c.pat}`,`; Material ${c.mat}`,
-    'M140 S'+c.tb,'M104 S'+c.tn,'G28','M190 S'+c.tb,'M109 S'+c.tn,'G90','M83','G92 E0','M107',
-    'G1 Z2 F3000','G1 X5 Y20 Z0.3 F5000','G1 X5 Y120 E10 F1500','G1 X5.4 Y120 F5000','G1 X5.4 Y20 E10 F1500','G1 E-'+c.ret+' F2400'];
-  let x=5.4,y=20,f=0,t=0,fil=20,lf=0;
-  const F=v=>{v=Math.round(v*60);if(v===lf)return'';lf=v;return' F'+v};
+  const w=c.lw,FA=Math.PI*(c.fd/2)**2,TR=c.prn.tr,fl=c.prn.fl;
+  const paCmd=k=>fl==='klipper'?'SET_PRESSURE_ADVANCE ADVANCE='+k.toFixed(4):fl==='bambu'?'M900 K'+k.toFixed(4)+' L1000 M10':'M900 K'+k.toFixed(4);
+  const fill=t=>t.replace(/\{bett\}/g,c.tb).replace(/\{duese\}/g,c.tn1).trim();
+  const g=['; Erzeugt mit Mein 3D-Slicer','; Modell: '+name.replace(/[\r\n]/g,' '),'; Drucker: '+c.prn.n,
+    `; Schichthoehe ${c.lh} mm${c.ada?' adaptiv':''}, Linienbreite ${w} mm, Waende ${c.walls}, Fuellung ${Math.round(c.inf*100)}% ${c.pat}`,
+    `; Material ${c.mat}, Fluss ${(c.flow*100).toFixed(1)}%, max. ${c.mf} mm3/s`,fill(c.gs),'G90','M83','G92 E0','M107'];
+  if(c.pa>0)g.push(paCmd(c.pa));
+  let x=0,y=0,z=0,f=0,t=0,fil=20,lf=0,acc=0,ret=false,slow=0,ohm=0;const cap=new Set();
   const n=v=>v.toFixed(3).replace(/\.?0+$/,'');
-  const move=(px,py)=>{const d=Math.hypot(px-x,py-y);if(d<0.001)return;
-    const r=d>2&&c.ret>0;if(r)g.push('G1 E-'+c.ret+F(40));
-    g.push('G0 X'+n(px)+' Y'+n(py)+F(travel));t+=d/travel;
-    if(r)g.push('G1 E'+c.ret+F(40));x=px;y=py};
-  const sp=[1,0.5,1,1,1.25,1.1,0.7];
-  g.push('G1 E'+c.ret+' F2400');
+  const F=v=>{v=Math.round(v*60);if(v===lf)return'';lf=v;return' F'+v};
+  const setA=a=>{a=Math.round(a);if(a!==acc){acc=a;g.push('M204 S'+a)}};
+  const retract=()=>{if(!ret&&c.ret>0){g.push('G1 E-'+n(c.ret)+F(35));ret=true;t+=c.ret/35}};
+  const unret=()=>{if(ret){g.push('G1 E'+n(c.ret)+F(35));ret=false;t+=c.ret/35}};
+  const move=(px,py,pz)=>{
+    const d=Math.hypot(px-x,py-y);
+    if(d>2)retract();
+    if(d>=.001){const up=d>2&&c.hop>0;
+      if(up)g.push('G0 Z'+n(Math.max(z,pz)+c.hop)+F(20));
+      g.push('G0 X'+n(px)+' Y'+n(py)+F(TR));t+=dur(d,TR,c.ai);x=px;y=py;
+      if(up){g.push('G0 Z'+n(pz)+F(20));z=pz;t+=2*c.hop/20}}
+    if(Math.abs(z-pz)>1e-4){g.push('G0 Z'+n(pz)+F(20));z=pz}
+    unret();
+  };
+  /* Fahrzeit mit Anfahren und Bremsen */
+  const dur=(d,v,a)=>d<v*v/a?2*Math.sqrt(d/a):d/v+v/a;
+  const LBL=['Rand','Außenwand','Innenwände','Massivlagen','Füllung','Stützen','Stützen','Deckflächen','Glätten'];
+  const V=[c.vi,c.vo,c.vi,c.vs,c.vf,c.vf*.8,c.vf*.5,c.vt,20];
   layers.forEach((L,i)=>{
-    const z=(i+1)*h;
-    g.push(`;LAYER:${i}`,'G0 Z'+n(z)+F(20));t+=h/20;
-    if(i===1&&c.fan>0)g.push('M106 S'+Math.round(c.fan*2.55));
-    for(const[ty,pts]of L){
-      g.push(';TYPE:'+NAMES[ty]);
-      move(pts[0][0],pts[0][1]);
-      const v=i===0?Math.min(20,c.spd):c.spd*sp[ty];
-      for(let j=1;j<pts.length;j++){const[px,py]=pts[j],d=Math.hypot(px-x,py-y);if(d<0.01)continue;const e=d*k;fil+=e;t+=d/v;g.push('G1 X'+n(px)+' Y'+n(py)+' E'+e.toFixed(5)+F(v));x=px;y=py}
+    const zt=L.z,h=L.h,lay=cal&&cal.layer?cal.layer(zt,c):null;
+    const area=ty=>ty===8?IRON*h*.12:w*h;
+    const speed=(ty,lv)=>{
+      let v=i===0?Math.min(c.v1,V[ty]):V[ty];
+      if(lay&&lay.vol)v=i===0?c.v1:lay.vol/(w*h);
+      else{if(lv)v=Math.min(v,lv===2?c.vov:c.vov*2);const m=c.mf/(area(ty)*c.flow);if(ty!==8&&v>m){v=m;cap.add(LBL[ty])}}
+      return v};
+    /* Mindestzeit: Schichtdauer vorab schätzen und Tempo anpassen */
+    let te=0,q0=null,tt=0;
+    for(const[ty,p]of L.m){if(q0)tt+=dur(Math.hypot(p[0][0]-q0[0],p[0][1]-q0[1]),TR,c.ai);for(let j=1;j<p.length;j++)te+=Math.hypot(p[j][0]-p[j-1][0],p[j][1]-p[j-1][1])/speed(ty,p[j][2]);q0=p[p.length-1]}
+    let k=1;if(i>0&&te>0&&te+tt<c.tl&&!(lay&&lay.vol)){k=te/Math.max(.1,c.tl-tt);slow++}
+    g.push(';LAYER:'+i,';Z:'+n(zt),';HEIGHT:'+n(h));
+    if(i===1){if(c.tn!==c.tn1)g.push('M104 S'+c.tn);if(c.fan>0)g.push('M106 S'+Math.round(c.fan*1.27))}
+    if(i===2&&c.fan>0)g.push('M106 S'+Math.round(c.fan*2.55));
+    if(lay&&lay.cmd)g.push(...lay.cmd(paCmd));
+    let lt=-1;
+    for(const[ty,pts]of L.m){
+      if(ty!==lt){g.push(';TYPE:'+NAMES[ty]);lt=ty}
+      setA(i===0?Math.min(1000,c.ao):ty===1||ty>=7?c.ao:c.ai);
+      let len=0;for(let j=1;j<pts.length;j++)len+=Math.hypot(pts[j][0]-pts[j-1][0],pts[j][1]-pts[j-1][1]);
+      if(len<.05)continue;
+      let pt=0;
+      const go=(px,py,lv,pz,ff)=>{const d=Math.hypot(px-x,py-y);if(d<.01)return;
+        const v=Math.max(Math.min(10,speed(ty,lv)),speed(ty,lv)*k),e=d*area(ty)*c.flow*ff/FA;fil+=e;pt+=d/v;if(lv)ohm+=d;
+        const zs=Math.abs(pz-z)>5e-4?' Z'+n(pz):'';if(zs)z=pz;
+        g.push('G1 X'+n(px)+' Y'+n(py)+zs+' E'+e.toFixed(5)+F(v));x=px;y=py};
+      const SL=Math.min(12,len*.3);
+      if(ty===1&&c.scarf&&i>0&&pts.round&&len>20&&!pts.some(q=>q[2])){
+        /* Schräge Naht: Anfang steigt an, Ende läuft darüber aus */
+        move(pts[0][0],pts[0][1],zt-h*.9);
+        const ramp=[];let s=0;
+        for(let j=1;j<pts.length;j++){const a=pts[j-1],b=pts[j],d=Math.hypot(b[0]-a[0],b[1]-a[1]);
+          if(s<SL&&d>0){const m=Math.min(d,SL-s),nn=Math.max(1,Math.ceil(m/1));
+            for(let q=1;q<=nn;q++){const u=m*q/nn,fr=(s+u)/SL,fm=(s+u-m/nn/2)/SL,P=[a[0]+(b[0]-a[0])*u/d,a[1]+(b[1]-a[1])*u/d];ramp.push([P[0],P[1],fm]);go(P[0],P[1],0,zt-h*.9*(1-fr),.1+.9*fm)}
+            if(m<d)go(b[0],b[1],0,zt,1)}
+          else go(b[0],b[1],0,zt,1);
+          s+=d}
+        for(const[a,b,fm]of ramp)go(a,b,0,zt,.9*(1-fm));
+      }else{
+        move(pts[0][0],pts[0][1],zt);
+        for(let j=1;j<pts.length;j++)go(pts[j][0],pts[j][1],pts[j][2]|0,zt,1);
+      }
+      const vm=speed(ty,0)*k;t+=len<vm*vm/acc?2*Math.sqrt(len/acc):pt+vm/acc;
     }
   });
-  const zEnd=Math.min(BH,(layers.length)*h+10);
-  g.push('; Ende','G1 E-'+c.ret+' F2400','G0 Z'+n(zEnd)+' F600','G0 X0 Y'+n(BD-10)+' F6000','M104 S0','M140 S0','M107','M84');
-  return{g:g.join('\n'),t:t*1.15,f:fil};
+  retract();
+  g.push('G0 Z'+n(Math.min(BH,z+10))+' F600','M107','; Ende',fill(c.ge),'M104 S0','M140 S0');
+  return{g:g.join('\n')+'\n',t:t*1.1,f:fil,slow,ohm,cap:[...cap].join(', ')};
 }
 
 /* ---------- Vorschau ---------- */
 const prevG=new THREE.Group();scene.add(prevG);
 const show=NAMES.map(()=>1);
-function clearPrev(){prevG.clear();prev=null;gcode='';$('mPrev').disabled=true;$('stats').style.display='none';$('gbtns').style.display='none';$('gdet').style.display='none';setMode('model')}
-function buildPrev(layers,h){
+function clearPrev(){prevG.clear();prev=null;gcode='';$('mPrev').disabled=true;$('stats').style.display='none';$('gbtns').style.display='none';$('gdet').style.display='none';$('check').innerHTML='';setMode('model')}
+function buildPrev(layers){
   prevG.clear();
   const pos=NAMES.map(()=>[]),ends=NAMES.map(()=>[]);
-  layers.forEach((L,i)=>{const z=(i+1)*h-h/2;for(const[ty,p]of L)for(let j=1;j<p.length;j++)pos[ty].push(p[j-1][0],p[j-1][1],z,p[j][0],p[j][1],z);for(let t=0;t<NAMES.length;t++)ends[t].push(pos[t].length/3)});
+  layers.forEach(L=>{const z=L.z-L.h/2;for(const[ty,p]of L.m)for(let j=1;j<p.length;j++)pos[ty].push(p[j-1][0],p[j-1][1],z,p[j][0],p[j][1],z);for(let t=0;t<NAMES.length;t++)ends[t].push(pos[t].length/3)});
   const objs=pos.map((a,t)=>{
     const attr=new THREE.Float32BufferAttribute(a,3);
     const g=new THREE.BufferGeometry();g.setAttribute('position',attr);
@@ -513,14 +758,14 @@ function buildPrev(layers,h){
     const cur=new THREE.LineSegments(g2,new THREE.LineBasicMaterial({color:new THREE.Color(COLS[t]).lerp(new THREE.Color(0xffffff),.55)}));
     prevG.add(all,cur);return{all,cur};
   });
-  prev={objs,ends,n:layers.length};
+  prev={objs,ends,n:layers.length,zs:layers.map(L=>[L.z,L.h])};
   const s=$('layer');s.max=layers.length;s.value=layers.length;
   $('mPrev').disabled=false;drawLayer();
 }
 function drawLayer(){
   if(!prev)return;
   const i=Math.min(prev.n,Math.max(1,+$('layer').value||1))-1;
-  $('lay').textContent=`Schicht ${i+1} / ${prev.n} · Z ${((i+1)*cfg().lh).toFixed(2).replace('.',',')} mm`;
+  $('lay').textContent=`Schicht ${i+1} / ${prev.n} · Z ${de(prev.zs[i][0],2)} mm · Höhe ${de(prev.zs[i][1],2)}`;
   prev.objs.forEach((o,t)=>{const e=prev.ends[t],a=i?e[i-1]:0;o.all.geometry.setDrawRange(0,a);o.cur.geometry.setDrawRange(a,e[i]-a);o.all.visible=o.cur.visible=!!show[t]});
 }
 $('legend').innerHTML=NAMES.map((n,t)=>`<button aria-pressed="true" data-t="${t}"><i style="background:#${COLS[t].toString(16).padStart(6,'0')}"></i>${n}</button>`).join('');
@@ -541,16 +786,158 @@ $('go').onclick=slice;
 $('scale').addEventListener('change',applyT);
 document.querySelectorAll('[data-rot]').forEach(b=>b.onclick=()=>{const a=b.dataset.rot,m=new THREE.Matrix4();m['makeRotation'+a.toUpperCase()](Math.PI/2);rot.premultiply(m);applyT()});
 $('reset').onclick=()=>{rot.identity();$('scale').value=100;applyT()};
-$('prof').addEventListener('change',e=>{$('lh').value=e.target.value;clearPrev()});
-const MATS={PLA:[210,60,100],PETG:[240,80,40],ABS:[245,100,0],TPU:[225,50,60]};
+/* ---------- Profile ---------- */
+const GB='M140 S{bett}\nM104 S{duese}\nG28\nM190 S{bett}\nM109 S{duese}\nG90\nM83\nG1 Z2 F600\nG1 X20 Y5 F6000\nG1 Z0.3 F600\nG1 X120 Y5 E12 F1200\nG1 X125 F6000\nG92 E0';
+const GE='G1 E-2 F1800\nG28 X\nM84';
+const SVS='M140 S{bett}\nSTART_PRINT EXTRUDER_TEMP={duese} BED_TEMP={bett}\nG90\nM83\nM140 S{bett}\nM104 S{duese}\nM190 S{bett}\nM109 S{duese}\nG1 Z2 F600\nG1 X20 Y5 F9000\nG1 Z0.3 F600\nG1 X120 Y5 E12 F1200\nG1 X125 F9000\nG92 E0';
+/* n Name, b Bauraum, fl G-Code-Dialekt, tr Leerfahrt mm/s, mf Volumenstrom-Obergrenze, am größte Beschleunigung */
+const PRN={
+  sv08:{n:'Sovol SV08',b:[350,350,345],fl:'klipper',tr:350,mf:20,am:10000,gs:SVS,ge:'END_PRINT'},
+  a1:{n:'Bambu Lab A1',b:[256,256,256],fl:'bambu',tr:350,mf:21,am:6000,gs:GB,ge:GE},
+  p2s:{n:'Bambu Lab P2S',b:[256,256,256],fl:'bambu',tr:400,mf:21,am:10000,gs:GB,ge:GE},
+  h2c:{n:'Bambu Lab H2C',b:[305,320,325],fl:'bambu',tr:400,mf:21,am:10000,gs:GB,ge:GE},
+  g220:{n:'220 x 220 x 250',b:[220,220,250],fl:'marlin',tr:150,mf:11,am:1500,gs:GB,ge:GE},
+  g256:{n:'256 x 256 x 256',b:[256,256,256],fl:'marlin',tr:150,mf:11,am:1500,gs:GB,ge:GE},
+  g180:{n:'180 x 180 x 180',b:[180,180,180],fl:'marlin',tr:150,mf:11,am:1500,gs:GB,ge:GE},
+  g300:{n:'300 x 300 x 400',b:[300,300,400],fl:'marlin',tr:150,mf:11,am:1500,gs:GB,ge:GE}};
+const FIL={
+  PLA:{tn:215,tn1:220,tb:60,fan:100,mf:15,ret:.8,d:1.24,tl:8,v:1,r:[230,190]},
+  PETG:{tn:240,tn1:245,tb:75,fan:40,mf:10,ret:.8,d:1.27,tl:10,v:.8,r:[260,220]},
+  ABS:{tn:250,tn1:255,tb:100,fan:15,mf:13,ret:.8,d:1.04,tl:12,v:.9,r:[270,230]},
+  TPU:{tn:225,tn1:230,tb:45,fan:60,mf:3,ret:.6,d:1.21,tl:10,v:.4,r:[245,205]}};
+const QP={
+  fein:{lh:.12,walls:3,top:8,bot:6,vo:60,vi:120,vf:150,vs:120,vt:60,ao:1500,ai:4000},
+  gut:{lh:.16,walls:3,top:6,bot:5,vo:80,vi:160,vf:180,vs:140,vt:80,ao:2000,ai:5000},
+  std:{lh:.2,walls:3,top:5,bot:4,vo:120,vi:200,vf:220,vs:180,vt:100,ao:3000,ai:6000},
+  fast:{lh:.28,walls:2,top:4,bot:3,vo:160,vi:250,vf:270,vs:220,vt:130,ao:5000,ai:10000}};
+const CALK=['tn','tn1','tb','fan','flow','pa','mf','ret'];
+
+/* Gespeicherte Werte, nur in diesem Browser */
+const KEY='mein-3d-slicer-v1';
+let store={cal:{},fil:{},last:{},gc:{}};
+try{const o=JSON.parse(localStorage.getItem(KEY));if(o&&typeof o==='object')for(const k in store)if(o[k]&&typeof o[k]==='object')store[k]=o[k]}catch{}
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(store));return true}catch{return false}};
+function base(){const m=$('mat').value,k=FIL[m]?m:(store.fil[m]||'PLA');return{k,...(FIL[k]||FIL.PLA)}}
+const calKey=()=>$('drk').value+'|'+$('mat').value;
+const put=o=>{for(const k in o)$(k).value=o[k]};
+
+function matList(cur){
+  $('mat').innerHTML='';
+  for(const m of[...Object.keys(FIL),...Object.keys(store.fil)]){const o=document.createElement('option');o.value=m;o.textContent=m;$('mat').append(o)}
+  $('mat').value=cur;if(!$('mat').value)$('mat').value='PLA';
+}
+function applyMat(){
+  const b=base(),p=PRN[$('drk').value],s=store.cal[calKey()];
+  put({tn:b.tn,tn1:b.tn1,tb:b.tb,fan:b.fan,flow:100,pa:0,mf:Math.min(b.mf,p.mf),ret:b.ret,tl:b.tl});
+  if(s)for(const k of CALK)if(Number.isFinite(s[k]))$(k).value=s[k];
+  $('calinfo').textContent=s?'Eigene Werte für diesen Drucker geladen.':'Noch nicht kalibriert, es gelten Startwerte.';
+  applyProf();
+}
+function applyProf(){
+  const q=QP[$('prof').value],b=base(),p=PRN[$('drk').value],o={...q};
+  for(const k of['vo','vi','vf','vs','vt'])o[k]=Math.round(q[k]*b.v*(p.am<2000?.6:1)/5)*5;
+  o.ao=Math.min(q.ao,p.am);o.ai=Math.min(q.ai,p.am);
+  put(o);
+}
+function applyDrk(){
+  const k=$('drk').value,p=PRN[k],g=store.gc[k]||{};
+  [BW,BD,BH]=p.b;$('gs').value=g.s??p.gs;$('ge').value=g.e??p.ge;
+  $('ginfo').textContent=p.fl==='bambu'?'Einfacher Ersatz, nicht der Original-Code von Bambu: ohne Düsenreinigung und Bettvermessung. Vor dem ersten Druck prüfen.':p.fl==='klipper'?'Nutzt START_PRINT und END_PRINT der Sovol-Firmware. Nicht am Gerät getestet.':'Allgemeiner Code für Marlin-Drucker.';
+  buildBed();
+}
+const changed=()=>{if(busy)stop=true;if(prev){clearPrev();$('msg').textContent='Einstellungen geändert – bitte neu slicen.'}};
+const remember=()=>{store.last={drk:$('drk').value,mat:$('mat').value,prof:$('prof').value};persist()};
+$('drk').addEventListener('change',()=>{applyDrk();applyMat();calUI();applyT();remember()});
+$('mat').addEventListener('change',()=>{applyMat();calUI();changed();remember()});
+$('prof').addEventListener('change',()=>{applyProf();changed();remember()});
 $('adh').addEventListener('change',e=>{$('fskirt').hidden=e.target.value!=='skirt';$('fbrim').hidden=e.target.value!=='brim'});
-$('mat').addEventListener('change',e=>{const[a,b,f]=MATS[e.target.value];$('tn').value=a;$('tb').value=b;$('fan').value=f});
-$('bed').addEventListener('change',e=>{[BW,BD,BH]=e.target.value.split(',').map(Number);buildBed();applyT()});
-['lh','lw','walls','top','bot','inf','pat','skirt','adh','brimw','sup','sang','sden','sz','sxy','sroof'].forEach(id=>$(id).addEventListener('change',()=>{if(prev){clearPrev();$('msg').textContent='Einstellungen geändert – bitte neu slicen.'}}));
+for(const[id,k]of[['gs','s'],['ge','e']])$(id).addEventListener('change',()=>{const d=$('drk').value;(store.gc[d]=store.gc[d]||{})[k]=$(id).value;persist();changed()});
+document.querySelectorAll('aside input,aside select').forEach(e=>{if(!/^(drk|mat|prof|scale|fname|ct|cval)$/.test(e.id))e.addEventListener('change',changed)});
+
+function saveCal(){const o={};for(const k of CALK)o[k]=+$(k).value;store.cal[calKey()]=o;$('calinfo').textContent='Eigene Werte für diesen Drucker geladen.';return persist()}
+const NOSAVE='Dieser Browser erlaubt kein Speichern. Die Werte gelten nur bis zum Schließen.';
+$('fsave').onclick=()=>{
+  const n=$('fname').value.trim();
+  if(n&&FIL[n.toUpperCase()]){$('msg').textContent='Dieser Name ist schon vergeben.';return}
+  if(n){const v={};for(const k of CALK)v[k]=$(k).value;store.fil[n]=base().k;matList(n);put(v)}
+  const ok=saveCal();remember();$('fname').value='';$('calinfo').textContent=ok?'Gespeichert: '+$('mat').value:NOSAVE;
+};
+$('fdel').onclick=()=>{
+  const m=$('mat').value;
+  if(FIL[m])delete store.cal[calKey()];
+  else{for(const k of Object.keys(store.cal))if(k.endsWith('|'+m))delete store.cal[k];const b=store.fil[m];delete store.fil[m];matList(b)}
+  applyMat();calUI();changed();remember();
+};
+
+/* ---------- Kalibriertests ---------- */
+const prism=(pts,z0,z1)=>{ // konvexes Prisma, Punkte gegen den Uhrzeigersinn
+  const a=[],n=pts.length;
+  for(let i=0;i<n;i++){const p=pts[i],q=pts[(i+1)%n];a.push(...p,z0,...q,z0,...q,z1,...p,z0,...q,z1,...p,z1);
+    if(i>0&&i<n-1){a.push(...pts[0],z1,...p,z1,...q,z1,...pts[0],z0,...q,z0,...p,z0)}}
+  return a};
+const rect=(x,y,w,d)=>[[x,y],[x+w,y],[x+w,y+d],[x,y+d]];
+function tempTower(n){ // zwei Säulen mit Überhang je Stufe: zeigt Fäden, Überhänge und Oberfläche
+  const a=[];
+  for(const x0 of[0,45])for(let s=0;s<n;s++){
+    const z=s*8,P=(x,y,q)=>[x0+x,y,z+q],q4=(p,q,r,t)=>a.push(...p,...q,...r,...p,...r,...t);
+    const y=[[0,0],[5,5],[5,7],[0,8]].map(([o,h])=>[-o,h]); // Vorderseite kragt um 45° aus
+    for(let i=0;i<3;i++){const[o0,h0]=y[i],[o1,h1]=y[i+1];
+      q4(P(0,o0,h0),P(12,o0,h0),P(12,o1,h1),P(0,o1,h1));
+      q4(P(12,o0,h0),P(12,12,h0),P(12,12,h1),P(12,o1,h1));
+      q4(P(0,12,h0),P(0,o0,h0),P(0,o1,h1),P(0,12,h1));
+      q4(P(12,12,h0),P(0,12,h0),P(0,12,h1),P(12,12,h1));}
+    if(s===0)q4(P(0,12,0),P(12,12,0),P(12,0,0),P(0,0,0));
+    if(s===n-1)q4(P(0,0,8),P(12,0,8),P(12,12,8),P(0,12,8));
+  }
+  return a}
+const PAMAX=()=>base().k==='TPU'?.4:.1;
+const TESTS={
+  temp:{d:'Zwei Säulen, unten heiß, oben kühler. Suche die Stufe mit sauberem Überhang und den wenigsten Fäden.',lab:'Beste Temperatur (°C)',
+    make(){const[hi,lo]=base().r,n=Math.round((hi-lo)/5)+1,T=z=>Math.max(lo,hi-5*Math.min(n-1,Math.floor((z-.01)/8)));let last=0;
+      return{geo:tempTower(n),cfg:{sup:'off',ada:false,lh:.2,walls:2,tn:hi,tn1:hi,adh:'brim',brimw:5,scarf:false},
+        layer:z=>({cmd:()=>{const t=T(z);if(z<.4)last=0;if(t===last)return[];last=t;return['M104 S'+t]}}),
+        tab:Array.from({length:n},(_,i)=>[`${i*8} bis ${i*8+8} mm`,hi-5*i+' °C']).reverse()}},
+    take(v){if(v<150||v>320)return'Bitte eine Temperatur zwischen 150 und 320 °C eingeben.';put({tn:v,tn1:v+5})}},
+  mf:{d:'Hohle Form mit einer Wand, die nach oben immer schneller gedruckt wird. Miss, ab welcher Höhe die Wand matt, rau oder löchrig wird.',lab:'Höhe des Fehlers (mm)',
+    make(){const p=PRN[$('drk').value],a=base().k==='TPU'?1:4,b=base().k==='TPU'?9:p.fl==='marlin'?20:32,q=[];
+      for(let i=0;i<=24;i++){const t=-Math.PI/2+Math.PI*i/24;q.push([40+25*Math.cos(t),25*Math.sin(t)])}for(let i=0;i<=24;i++){const t=Math.PI/2+Math.PI*i/24;q.push([-40+25*Math.cos(t),25*Math.sin(t)])}
+      this.r=[a,b];const F=z=>a+(b-a)*Math.min(1,z/50);
+      return{geo:prism(q,0,50),cfg:{sup:'off',ada:false,lh:.2,lw:.45,walls:1,top:0,bot:0,inf:0,adh:'brim',brimw:5,scarf:false,seam:'back',ao:Math.min(5000,p.am)},layer:z=>({vol:F(z)}),
+        tab:[50,40,30,20,10,0].map(z=>[z+' mm',de(F(z))+' mm³/s'])}},
+    take(v){if(v<=0||v>50)return'Bitte die Höhe zwischen 0 und 50 mm eingeben.';const[a,b]=this.r||[4,32];put({mf:Math.round((a+(b-a)*v/50)*.9*2)/2})},hint:'10 % Reserve sind abgezogen.'},
+  pa:{d:'Quadratischer Turm, der Wert steigt nach oben. Suche die Höhe, in der die Ecken scharf sind, ohne Wulst und ohne Lücke.',lab:'Beste Höhe (mm)',
+    make(){const m=PAMAX(),am=PRN[$('drk').value].am;return{geo:prism(rect(0,0,50,50),0,50),cfg:{sup:'off',ada:false,lh:.2,walls:2,top:0,bot:0,inf:0,vo:120,vi:120,adh:'brim',brimw:5,scarf:false,seam:'back',ao:Math.min(5000,am),tl:3},
+      layer:z=>({cmd:pc=>[pc(m*Math.min(1,z/50))]}),tab:[50,40,30,20,10,0].map(z=>[z+' mm',de(m*z/50,3)])}},
+    take(v){if(v<0||v>50)return'Bitte die Höhe zwischen 0 und 50 mm eingeben.';put({pa:+(PAMAX()*v/50).toFixed(4)})}},
+  flow:{d:'Hohler Würfel mit genau einer Wand. Miss die Wanddicke mit dem Messschieber an allen vier Seiten und trage den Mittelwert ein.',lab:'Gemessene Wanddicke (mm)',
+    make(){this.f=+$('flow').value;this.w=+$('lw').value;return{geo:prism(rect(0,0,30,30),0,15),cfg:{sup:'off',ada:false,lh:.2,walls:1,top:0,bot:0,inf:0,vo:60,adh:'brim',brimw:4,scarf:false},tab:[['Sollmaß',de(this.w,2)+' mm']]}},
+    take(v){if(v<.2||v>1)return'Bitte eine Wanddicke zwischen 0,2 und 1 mm eingeben.';const f=(this.f||+$('flow').value)*(this.w||+$('lw').value)/v;if(f<80||f>120)return`Das ergäbe ${de(f)} % Fluss. Bitte Messung prüfen.`;put({flow:Math.round(f*2)/2})}}};
+function calUI(){const t=TESTS[$('ct').value];$('cdesc').textContent=t.d;$('clab').textContent=t.lab;$('ctab').innerHTML='';$('cval').value='';$('cmsg').textContent=''}
+$('ct').addEventListener('change',calUI);
+$('cgo').onclick=()=>{
+  const k=$('ct').value,t=TESTS[k],m=t.make();
+  $('scale').value=100;setModel(fromArr(m.geo),'Test '+$('ct').selectedOptions[0].text.replace(/^\d · /,''));
+  cal=m;$('ctab').innerHTML=m.tab.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+  slice();
+};
+$('csave').onclick=()=>{
+  const v=parseFloat($('cval').value),t=TESTS[$('ct').value];
+  if(!Number.isFinite(v)){$('cmsg').textContent='Bitte erst den Messwert eintragen.';return}
+  const err=t.take(v);if(err){$('cmsg').textContent=err;return}
+  const ok=saveCal(),k={temp:'tn',mf:'mf',pa:'pa',flow:'flow'}[$('ct').value];
+  changed();
+  $('cmsg').textContent=(ok?'Gespeichert: ':NOSAVE+' ')+$('drk').selectedOptions[0].text+', '+$('mat').value+', '+document.querySelector(`label[for=${k}]`).textContent+' = '+$(k).value.replace('.',',')+'. '+(t.hint||'');
+};
+function initUI(){
+  matList(store.last.mat||'PLA');
+  if(PRN[store.last.drk])$('drk').value=store.last.drk;
+  if(QP[store.last.prof])$('prof').value=store.last.prof;
+  applyDrk();applyMat();calUI();
+}
 $('sample').addEventListener('change',e=>{const s=samples[e.target.value];if(!s)return;setModel(s[1](),s[0]);e.target.value='';slice()});
 async function loadFile(f){
   if(!f)return;
-  try{$('msg').textContent='Lese '+f.name+' …';const b=await f.arrayBuffer();setModel(/\.obj$/i.test(f.name)?parseOBJ(b):parseSTL(b),f.name.replace(/\.(stl|obj)$/i,''));$('msg').textContent='Modell geladen. Einstellungen prüfen und „Slicen“ drücken.'}
+  try{$('msg').textContent='Lese '+f.name+' …';const b=await f.arrayBuffer();setModel(/\.obj$/i.test(f.name)?parseOBJ(b):/\.3mf$/i.test(f.name)?await parse3MF(b):parseSTL(b),f.name.replace(/\.(stl|obj|3mf)$/i,''));$('msg').textContent='Modell geladen. Einstellungen prüfen und „Slicen“ drücken.'}
   catch(e){$('msg').textContent='Konnte Datei nicht lesen: '+e.message}
 }
 $('file').addEventListener('change',e=>{loadFile(e.target.files[0]);e.target.value=''});
@@ -560,24 +947,31 @@ vw.addEventListener('dragleave',()=>{if(--dc<=0){dc=0;$('drop').style.display='n
 vw.addEventListener('dragover',e=>e.preventDefault());
 vw.addEventListener('drop',e=>{e.preventDefault();dc=0;$('drop').style.display='none';loadFile(e.dataTransfer.files[0])});
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(gcode);$('msg').textContent='G-Code in die Zwischenablage kopiert.'}catch{$('msg').textContent='Kopieren wurde vom Browser abgelehnt.'}};
+/* Speichern: in Claude über die Download-Funktion, sonst als normaler Browser-Download */
 $('dl').onclick=async()=>{
-  if(!dl||!gcode)return;
+  if(!gcode)return;
   const fn=(name||'modell').replace(/[^\w\-äöüÄÖÜß]+/g,'_')+'.gcode';
+  if(!dl){
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([gcode],{type:'text/plain'}));a.download=fn;
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+    $('msg').textContent='Gespeichert: '+fn;return;
+  }
   try{await dl.save({filename:fn,data:gcode});$('msg').textContent='Gespeichert: '+fn}
   catch(e){$('msg').textContent='Speichern abgebrochen.'}
 };
-window.claude?.use?.('downloads').then(d=>{dl=d;if(d)$('dl').style.display=''}).catch(()=>{});
+if(!window.claude)$('dl').style.display='';
+else window.claude.use?.('downloads').then(d=>{dl=d;if(d)$('dl').style.display=''}).catch(()=>{});
 
 /* ---------- Bewertung ---------- */
 const REPO='https://github.com/beckerschlangen-creator/3d-slicer/issues/new';
 let stars=0;
 $('stars').innerHTML=[1,2,3,4,5].map(i=>`<button data-s="${i}" aria-label="${i} von 5 Sternen" aria-pressed="false">★</button>`).join('');
 function rateLink(){
-  $('stars').querySelectorAll('button').forEach(b=>{const on=+b.dataset.s<=stars;b.classList.toggle('on',on);b.setAttribute('aria-pressed',+b.dataset.s===stars)});
+  $('stars').querySelectorAll('button').forEach(b=>{b.classList.toggle('on',+b.dataset.s<=stars);b.setAttribute('aria-pressed',+b.dataset.s===stars)});
   const a=$('rateGo');a.setAttribute('aria-disabled',!stars);
   if(!stars){a.href='#';return}
   const t=`Bewertung: ${stars}/5 ${'★'.repeat(stars)}${'☆'.repeat(5-stars)}`;
-  const b=`**Sterne:** ${stars} von 5\n\n**Kommentar:**\n${$('rateTxt').value.trim()||'–'}\n\n---\n_Gesendet aus Mein 3D-Slicer 1.1.0_`;
+  const b=`**Sterne:** ${stars} von 5\n\n**Kommentar:**\n${$('rateTxt').value.trim()||'–'}\n\n---\n_Gesendet aus Mein 3D-Slicer_`;
   a.href=REPO+'?title='+encodeURIComponent(t)+'&body='+encodeURIComponent(b)+'&labels=bewertung';
 }
 $('stars').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;stars=+b.dataset.s;rateLink()});
@@ -589,7 +983,7 @@ $('rateGo').addEventListener('click',()=>setTimeout(()=>{rateClose();$('msg').te
 $('rate').addEventListener('click',e=>{if(e.target.id==='rate')rateClose()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('rate').hidden)rateClose()});
 
-buildBed();
+initUI();
 setModel(vase(),'Gedrehte Vase');
 slice();
 }

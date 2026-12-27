@@ -3,6 +3,28 @@
 Alle wichtigen Änderungen an diesem Projekt. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.0.0] – 2026-12-27
+
+### Neu
+
+- Druckerprofile: Sovol SV08 (Klipper), Bambu Lab A1, P2S, H2C und allgemeine Marlin-Drucker; Bauraum, Tempo und Beschleunigung passen sich an
+- Start- und End-G-Code pro Drucker direkt in der Oberfläche änderbar, mit `{bett}` und `{duese}`
+- G-Code-Dialekte Marlin, Klipper und Bambu, Pressure Advance, Z-Hub, Beschleunigungen (`M204`)
+- Eigene Filamente und Werte speichern (nur im Browser)
+- Kalibrieren: Testdrucke für Temperatur, Volumenstrom, Pressure Advance und Fluss mit automatischer Übernahme
+- 3MF-Import, auch mit mehreren Teilen und Einheiten
+- Qualitätsziele „Sehr fein 0,12“ bis „Schnell 0,28“, adaptive Schichthöhe, eigene Höhe der ersten Schicht
+- Naht in Ecken, hinten oder auf kürzestem Weg, schräge Naht (Test), Glätten der Oberseite
+- Einzelne Geschwindigkeiten je Linienart, langsamere Überhänge, Begrenzung auf den Volumenstrom, Mindestzeit je Schicht
+- Druckprüfung mit Warnungen und Hinweisen nach dem Slicen
+- Neue Linienarten in der Vorschau: Deckfläche und Glätten; Schichthöhe wird angezeigt
+
+### Geändert
+
+- Standardwerte: 3 Wände, 6 Deck- und 5 Bodenschichten, 15 % Füllung
+- Druckzeit-Schätzung berücksichtigt die Beschleunigung
+- Anleitung und G-Code-Hinweise komplett neu geschrieben
+
 ## [1.2.0] – 2026-12-27
 
 ### Geändert

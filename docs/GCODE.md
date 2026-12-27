@@ -1,76 +1,111 @@
 # G-Code anpassen
 
-Der Slicer erzeugt G-Code für die **Marlin-Firmware**. Klipper versteht ihn in der Regel ebenfalls.
-Start- und End-Code sind bewusst allgemein gehalten. **Prüfe sie vor dem ersten Druck für deinen Drucker.**
+Der Slicer kennt drei G-Code-Dialekte. Welcher genutzt wird, legt das Druckerprofil fest.
 
-## Was der Start-Code macht
+| Dialekt | Drucker | Pressure Advance wird gesetzt mit |
+|---|---|---|
+| Klipper | Sovol SV08 | `SET_PRESSURE_ADVANCE ADVANCE=…` |
+| Bambu | Bambu Lab A1, P2S, H2C | `M900 K… L1000 M10` |
+| Marlin | Andere 180 / 220 / 256 / 300 | `M900 K…` |
+
+**Prüfe Start- und End-Code vor dem ersten Druck.** Sie sind vereinfacht und nicht an jedem Gerät getestet.
+
+## Start- und End-Code ändern
+
+In der Seitenleiste unter **Drucker & Filament → Start- und End-G-Code**. Änderungen werden **pro Drucker**
+in diesem Browser gespeichert und beim nächsten Slicen benutzt.
+
+Platzhalter, die beim Slicen ersetzt werden:
+
+| Platzhalter | Wird ersetzt durch |
+|---|---|
+| `{bett}` | Betttemperatur |
+| `{duese}` | Düsentemperatur der ersten Schicht |
+
+Um zum ursprünglichen Code zurückzukehren, lösche den Text im Feld und kopiere den passenden Code unten wieder hinein.
+
+## Mitgelieferter Code
+
+### Sovol SV08 (Klipper)
 
 ```gcode
-M140 S60        ; Bett auf 60 °C heizen (nicht warten)
-M104 S210       ; Düse auf 210 °C heizen (nicht warten)
-G28             ; alle Achsen referenzieren (Home)
-M190 S60        ; warten, bis das Bett warm ist
-M109 S210       ; warten, bis die Düse warm ist
-G90             ; absolute Koordinaten für X, Y, Z
-M83             ; relative Extrusion (jeder E-Wert ist die Menge für diese Bewegung)
-G92 E0          ; Extruder-Position auf 0 setzen
-M107            ; Bauteillüfter aus
-G1 Z2 F3000     ; Düse anheben
-G1 X5 Y20 Z0.3 F5000          ; zum Start der Reinigungslinie fahren
-G1 X5 Y120 E10 F1500          ; erste Reinigungslinie
-G1 X5.4 Y120 F5000
-G1 X5.4 Y20 E10 F1500         ; zweite Reinigungslinie
-G1 E-0.8 F2400                ; Rückzug
+M140 S{bett}
+START_PRINT EXTRUDER_TEMP={duese} BED_TEMP={bett}
+G90
+M83
+M140 S{bett}
+M104 S{duese}
+M190 S{bett}
+M109 S{duese}
+G1 Z2 F600
+G1 X20 Y5 F9000
+G1 Z0.3 F600
+G1 X120 Y5 E12 F1200      ; Reinigungslinie vorne
+G1 X125 F9000
+G92 E0
 ```
 
-Die Temperaturen kommen aus den Einstellungen in der Seitenleiste.
+Ende: `END_PRINT`
 
-## Was der End-Code macht
+`START_PRINT` und `END_PRINT` sind Makros der Sovol-Firmware. Sie heizen, referenzieren und vermessen das Bett.
+Die Zeilen danach warten zur Sicherheit noch einmal auf die Temperaturen und drucken eine Reinigungslinie.
+Hast du in deiner `printer.cfg` andere Makronamen, passe die Zeile an.
+
+### Bambu Lab und andere Drucker (Marlin-Stil)
 
 ```gcode
-G1 E-0.8 F2400  ; Rückzug
-G0 Z… F600      ; Düse 10 mm über das Modell heben (höchstens bis zur Bauraumhöhe)
-G0 X0 Y210 F6000 ; Bett nach vorne fahren, damit das Modell erreichbar ist
-M104 S0         ; Düse aus
-M140 S0         ; Bett aus
-M107            ; Lüfter aus
-M84             ; Motoren aus
+M140 S{bett}              ; Bett heizen
+M104 S{duese}             ; Düse heizen
+G28                       ; Referenzfahrt
+M190 S{bett}              ; warten aufs Bett
+M109 S{duese}             ; warten auf die Düse
+G90
+M83                       ; relative Extrusion
+G1 Z2 F600
+G1 X20 Y5 F6000
+G1 Z0.3 F600
+G1 X120 Y5 E12 F1200      ; Reinigungslinie vorne
+G1 X125 F6000
+G92 E0
 ```
+
+Ende:
+
+```gcode
+G1 E-2 F1800              ; Rückzug
+G28 X                     ; Kopf zur Seite
+M84                       ; Motoren aus
+```
+
+**Bambu Lab:** Das ist **nicht** der Original-Code aus Bambu Studio. Es fehlen unter anderem Düsenreinigung,
+Bettvermessung und Kalibrierung. Für Bambu-Drucker ist es sicherer, den Start-Code aus Bambu Studio
+(Druckereinstellungen → Maschinen-G-Code) in das Feld zu kopieren. Der Slicer schreibt einfachen G-Code ohne
+Bambu-eigene Zusatzinformationen; ob ein Drucker ihn per SD-Karte oder Netzwerk annimmt, kann je nach Firmware verschieden sein.
 
 ## Häufige Anpassungen
 
 | Situation | Was ändern |
 |---|---|
-| Drucker mit automatischem Bettabgleich (BLTouch, CR-Touch) | Nach `G28` die Zeile `G29` einfügen, oder `M420 S1`, um ein gespeichertes Netz zu laden |
-| Klipper mit eigenem Makro | Den ganzen Start-Code durch `PRINT_START BED=60 EXTRUDER=210` ersetzen, den End-Code durch `PRINT_END` |
-| Reinigungslinie liegt außerhalb des Betts oder auf einer Klammer | Koordinaten `X5 Y20` bis `Y120` an dein Bett anpassen |
-| Bowden-Extruder | Rückzug in der Seitenleiste auf 4–6 mm stellen |
-| Drucker hat Ursprung in der Bettmitte (z. B. Delta) | Der Slicer setzt das Modell in die Bettmitte bei X = Breite/2. Für Deltas ist eine Anpassung im Quelltext nötig |
+| Marlin-Drucker mit Sensor zur Bettvermessung (BLTouch, CR-Touch) | Nach `G28` die Zeile `G29` einfügen oder `M420 S1`, um ein gespeichertes Netz zu laden |
+| Eigenes Klipper-Makro | Start-Code durch `PRINT_START BED={bett} EXTRUDER={duese}` ersetzen, End-Code durch `PRINT_END` |
+| Reinigungslinie liegt auf einer Klammer | Koordinaten `X20 Y5` bis `X120` anpassen |
+| Bowden-Extruder | Rückzug unter „Temperatur, Fluss und Rückzug“ auf 4–6 mm stellen |
 
-## Wo im Quelltext
+## Was der Slicer selbst schreibt
 
-Start- und End-Code stehen in `index.html` in der Funktion `makeGcode`.
-Suche nach `M140 S` für den Start und nach `'; Ende'` für das Ende.
-Jeder Eintrag in Anführungszeichen ist eine Zeile G-Code.
+Vor deinem Start-Code stehen Kommentare mit Modell, Drucker, Schichthöhe und Material.
+Nach dem Start-Code folgen `G90`, `M83`, `G92 E0`, `M107` und, falls eingestellt, der Pressure-Advance-Befehl.
 
-Beispiel: automatischen Bettabgleich nach dem Referenzieren einfügen.
+Für jede Schicht:
 
-```js
-// vorher
-'G28','M190 S'+c.tb,
-// nachher
-'G28','G29','M190 S'+c.tb,
-```
+- `;LAYER:n`, `;Z:…` und `;HEIGHT:…`, damit Mainsail, Fluidd oder OctoPrint die Schichten anzeigen
+- `;TYPE:…` vor jedem Abschnitt (Außenwand, Innenwand, Massiv, Füllung, Stütze, Stützdach, Deckfläche, Glätten, Skirt/Brim)
+- `M204 S…` für die Beschleunigung je Linienart
+- Schicht 2: Düse von der Temperatur der ersten Schicht auf die normale Temperatur, Lüfter auf halbe Stärke
+- Schicht 3: Lüfter auf volle Stärke
+- Rückzug und Z-Hub vor Leerfahrten über 2 mm
 
-## Aufbau des restlichen G-Codes
-
-- Jede Schicht beginnt mit `;LAYER:n` und einem Z-Befehl.
-- Jeder Abschnitt hat einen Kommentar `;TYPE:…` (Außenwand, Innenwand, Massiv, Füllung, Stütze, Stützdach, Skirt/Brim).
-  Programme wie OctoPrint oder Mainsail zeigen die Schichten daran an.
-- Ab der zweiten Schicht wird der Bauteillüfter mit `M106` eingeschaltet.
-- Leerfahrten über 2 mm lösen einen Rückzug aus.
-- Die erste Schicht wird mit höchstens 20 mm/s gedruckt.
+Am Ende: Rückzug, Düse 10 mm anheben, Lüfter aus, dein End-Code, dann `M104 S0` und `M140 S0`.
 
 Die Extrusionsmenge pro Millimeter Weg ist
-`Linienbreite × Schichthöhe ÷ (π × (Filamentdurchmesser ÷ 2)²)`.
-Bei 0,42 mm Linienbreite, 0,2 mm Schichthöhe und 1,75 mm Filament sind das etwa 0,035 mm Filament pro Millimeter.
+`Linienbreite × Schichthöhe × Fluss ÷ (π × (Filamentdurchmesser ÷ 2)²)`.
