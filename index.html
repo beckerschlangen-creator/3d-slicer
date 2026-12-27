@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mein 3D-Slicer</title>
-<meta name="claude:search" content="Ein eigener 3D-Druck-Slicer im Browser: STL- oder OBJ-Modell laden, drehen und skalieren, in Schichten schneiden und druckfertigen G-Code erzeugen. Schichthöhe, Wände, Füllmuster, Stützstrukturen, Skirt oder Brim, Temperaturen und Geschwindigkeit sind einstellbar; eine 3D-Vorschau zeigt jede Schicht mit Außenwand, Innenwand, Füllung und Stützen farbig. Ähnlich wie Cura oder PrusaSlicer, dunkles Druckbett mit orangefarbenem Filament.">
+<meta name="claude:search" content="Ein eigener 3D-Druck-Slicer im Browser: STL- oder OBJ-Modell laden, drehen und skalieren, in Schichten schneiden und druckfertigen G-Code erzeugen. Schichthöhe, Wände, Füllmuster, Stützstrukturen, Skirt oder Brim, Temperaturen und Geschwindigkeit sind einstellbar; eine 3D-Vorschau zeigt jede Schicht mit Außenwand, Innenwand, Füllung und Stützen farbig. Mit Sternebewertung über GitHub. Ähnlich wie Cura oder PrusaSlicer, dunkles Druckbett mit orangefarbenem Filament.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -54,6 +54,17 @@ aside .pri{background:var(--acc);color:#15181c;border-color:var(--acc);width:100
 #legend button i{width:10px;height:10px;border-radius:2px}
 #legend button[aria-pressed=false]{opacity:.45}
 input[type=range]{width:100%;accent-color:var(--acc);height:32px}
+#rate{position:fixed;inset:0;background:#0009;display:grid;place-items:center;padding:16px;z-index:9}
+#rate>div{background:var(--bg);color:var(--ink);border-radius:14px;padding:20px;width:min(420px,100%);box-shadow:0 20px 60px #0008}
+#rate h2{font-size:22px;margin:0 0 6px}
+#stars{display:flex;gap:4px;margin:12px 0}
+#rate #stars button{min-height:48px;min-width:48px;padding:0;justify-content:center;font-size:30px;background:none;border:0;color:#9aa4af}
+#rate #stars button.on{color:var(--acc)}
+#rate textarea{width:100%;min-height:90px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px;font:16px/1.4 Inter,sans-serif;color:var(--ink)}
+#rate .row{justify-content:flex-end;margin-top:12px}
+#rate button,#rate a.btn{background:var(--panel);color:var(--ink);border-color:var(--line);text-decoration:none}
+#rate a.pri{background:var(--acc);color:#15181c;border-color:var(--acc)}
+#rate a[aria-disabled=true]{opacity:.45;pointer-events:none}
 #drop{inset:0;display:none;place-items:center;background:#ff6a1326;border:3px dashed var(--acc);font:700 24px 'Space Grotesk',sans-serif}
 #prog{height:6px;border-radius:3px;background:var(--panel);overflow:hidden;margin-top:10px;display:none}
 #prog i{display:block;height:100%;width:0;background:var(--acc)}
@@ -75,6 +86,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:14px;margin-top:8px}
     <option value="torus">Torus</option>
     <option value="tee">Überhang-Test (Stützen)</option>
   </select>
+  <button id="rateOpen">Bewerten</button>
 </header>
 <main>
 <aside>
@@ -153,6 +165,19 @@ details summary{cursor:pointer;color:var(--mute);font-size:14px;margin-top:8px}
   <div class="ov" id="drop">STL oder OBJ hier ablegen</div>
 </div>
 </main>
+<div id="rate" hidden role="dialog" aria-modal="true" aria-labelledby="rateT">
+  <div>
+    <h2 id="rateT">Wie gefällt dir der Slicer?</h2>
+    <div class="info">Deine Bewertung wird als öffentliches Issue auf GitHub gespeichert. Dafür brauchst du ein GitHub-Konto.</div>
+    <div id="stars" role="group" aria-label="Sterne"></div>
+    <label class="info" for="rateTxt">Was ist gut, was fehlt? (optional)</label>
+    <textarea id="rateTxt" maxlength="1500"></textarea>
+    <div class="row">
+      <button id="rateClose">Abbrechen</button>
+      <a id="rateGo" class="btn pri" href="#" target="_blank" rel="noopener" aria-disabled="true">Auf GitHub absenden</a>
+    </div>
+  </div>
+</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -534,6 +559,27 @@ $('dl').onclick=async()=>{
   catch(e){$('msg').textContent='Speichern abgebrochen.'}
 };
 window.claude?.use?.('downloads').then(d=>{dl=d;if(d)$('dl').style.display=''}).catch(()=>{});
+
+/* ---------- Bewertung ---------- */
+const REPO='https://github.com/beckerschlangen-creator/3d-slicer/issues/new';
+let stars=0;
+$('stars').innerHTML=[1,2,3,4,5].map(i=>`<button data-s="${i}" aria-label="${i} von 5 Sternen" aria-pressed="false">★</button>`).join('');
+function rateLink(){
+  $('stars').querySelectorAll('button').forEach(b=>{const on=+b.dataset.s<=stars;b.classList.toggle('on',on);b.setAttribute('aria-pressed',+b.dataset.s===stars)});
+  const a=$('rateGo');a.setAttribute('aria-disabled',!stars);
+  if(!stars){a.href='#';return}
+  const t=`Bewertung: ${stars}/5 ${'★'.repeat(stars)}${'☆'.repeat(5-stars)}`;
+  const b=`**Sterne:** ${stars} von 5\n\n**Kommentar:**\n${$('rateTxt').value.trim()||'–'}\n\n---\n_Gesendet aus Mein 3D-Slicer 1.1.0_`;
+  a.href=REPO+'?title='+encodeURIComponent(t)+'&body='+encodeURIComponent(b)+'&labels=bewertung';
+}
+$('stars').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;stars=+b.dataset.s;rateLink()});
+$('rateTxt').addEventListener('input',rateLink);
+$('rateOpen').onclick=()=>{$('rate').hidden=false;$('stars').querySelector('button').focus()};
+const rateClose=()=>{$('rate').hidden=true;$('rateOpen').focus()};
+$('rateClose').onclick=rateClose;
+$('rateGo').addEventListener('click',()=>setTimeout(()=>{rateClose();$('msg').textContent='Danke für deine Bewertung!'},300));
+$('rate').addEventListener('click',e=>{if(e.target.id==='rate')rateClose()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('rate').hidden)rateClose()});
 
 buildBed();
 setModel(vase(),'Gedrehte Vase');

@@ -38,6 +38,12 @@ und einen Überhang-Test für Stützen.
 
 ![Überhang-Test mit Stützen (blau) und Brim](docs/stuetzen.png)
 
+## Bewerten
+
+Gefällt dir der Slicer? Klicke oben rechts auf **„Bewerten“**, wähle 1 bis 5 Sterne und schreib auf Wunsch,
+was gut ist und was fehlt. Die Bewertung landet als öffentliches [Issue](../../issues?q=label%3Abewertung+OR+%22Bewertung%3A%22)
+in diesem Repository. Dafür brauchst du ein GitHub-Konto.
+
 ## Dokumentation
 
 - [Anleitung und Begriffe](docs/ANLEITUNG.md): alle Einstellungen erklärt, dazu ein kleines Lexikon (Skirt, Brim, Infill, Retraction …)

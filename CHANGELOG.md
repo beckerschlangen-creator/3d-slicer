@@ -3,6 +3,13 @@
 Alle wichtigen Änderungen an diesem Projekt. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.1.0] – 2026-12-27
+
+### Neu
+
+- Knopf „Bewerten“: 1 bis 5 Sterne und Kommentar, gespeichert als GitHub-Issue
+- Issue-Vorlage „Bewertung“
+
 ## [1.0.0] – 2026-12-27
 
 Erste veröffentlichte Version.
