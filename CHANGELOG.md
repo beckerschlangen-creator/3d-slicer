@@ -3,6 +3,13 @@
 Alle wichtigen Änderungen an diesem Projekt. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [1.2.0] – 2026-12-27
+
+### Geändert
+
+- Lizenz: statt MIT jetzt „Alle Rechte vorbehalten“. Kopieren, Verändern und Weitergeben des Codes ist nicht erlaubt.
+- Keine Pull Requests mehr, Rückmeldungen über Issues
+
 ## [1.1.0] – 2026-12-27
 
 ### Neu

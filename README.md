@@ -49,7 +49,7 @@ in diesem Repository. Dafür brauchst du ein GitHub-Konto.
 - [Anleitung und Begriffe](docs/ANLEITUNG.md): alle Einstellungen erklärt, dazu ein kleines Lexikon (Skirt, Brim, Infill, Retraction …)
 - [G-Code anpassen](docs/GCODE.md): Start- und End-Code für deinen Drucker einstellen
 - [Änderungen](CHANGELOG.md)
-- [Mitmachen](CONTRIBUTING.md)
+- [Rückmeldungen](CONTRIBUTING.md)
 
 ## Online nutzen mit GitHub Pages
 
@@ -91,11 +91,15 @@ Beide werden von einem CDN geladen, der Slicer braucht also eine Internetverbind
 - [ ] Profile speichern und laden
 - [ ] 3MF-Import
 
-## Lizenz
+## Lizenz und Rechte
 
-[MIT](LICENSE). Du darfst den Code frei nutzen, ändern und weitergeben.
+**© 2026 beckerschlangen-creator. Alle Rechte vorbehalten.**
 
-Verwendete Bibliotheken: three.js (MIT), clipper-lib (Boost Software License 1.0).
+Der Slicer darf im Browser benutzt werden, und der damit erzeugte G-Code gehört dir.
+Der Quellcode darf aber **nicht kopiert, verändert oder weitergegeben** werden, auch nicht in Teilen.
+Dass der Code hier sichtbar ist, gibt dafür keine Erlaubnis. Details stehen in der [LICENSE](LICENSE).
+
+Verwendete Bibliotheken (eigene Lizenzen, zur Laufzeit geladen): three.js (MIT), clipper-lib (Boost Software License 1.0).
 
 **Haftungsausschluss:** Nutzung auf eigene Gefahr. Prüfe den erzeugten G-Code und beaufsichtige deinen Drucker.
 Für Schäden an Drucker, Druckbett oder Modell wird keine Haftung übernommen.

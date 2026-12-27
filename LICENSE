@@ -1,21 +1,44 @@
-MIT License
+Mein 3D-Slicer
+Copyright (c) 2026 beckerschlangen-creator. Alle Rechte vorbehalten.
 
-Copyright (c) 2026 Die Autorinnen und Autoren von Mein 3D-Slicer
+Dieser Quellcode und alle zugehörigen Dateien, Texte und Bilder in diesem
+Repository („die Software“) sind urheberrechtlich geschützt.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+1. Verboten ohne vorherige schriftliche Erlaubnis des Rechteinhabers
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+   Es ist nicht gestattet, die Software ganz oder in Teilen
+   - zu kopieren, zu vervielfältigen oder zu verbreiten,
+   - zu verändern, zu bearbeiten, zu übersetzen oder abgeleitete Werke
+     daraus zu erstellen,
+   - zu veröffentlichen, unterzulizenzieren, zu verkaufen, zu vermieten
+     oder anderweitig Dritten zugänglich zu machen,
+   - auf eigenen Webseiten, Servern oder in anderen Produkten einzubinden.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+2. Erlaubt
+
+   Erlaubt ist ausschließlich, die Software über die vom Rechteinhaber
+   bereitgestellten Adressen im Browser zu benutzen. Der damit erzeugte
+   G-Code und die gedruckten Gegenstände gehören der Person, die sie
+   erzeugt hat, und dürfen frei verwendet werden.
+
+3. Einsicht auf GitHub
+
+   Dass der Quellcode auf GitHub einsehbar ist, räumt keine Nutzungs-,
+   Änderungs- oder Verbreitungsrechte ein. Die Rechte, die GitHub seinen
+   Nutzern nach den GitHub-Nutzungsbedingungen für öffentliche Repositories
+   einräumt (Ansehen und Forken innerhalb von GitHub), bleiben unberührt;
+   darüber hinaus wird kein Recht gewährt.
+
+4. Haftungsausschluss
+
+   Die Software wird ohne Gewähr bereitgestellt. Der Rechteinhaber haftet
+   nicht für Schäden an Druckern, Druckbetten, Modellen oder sonstige
+   Schäden, die aus der Nutzung entstehen, soweit gesetzlich zulässig.
+
+5. Bibliotheken Dritter
+
+   Die Software lädt zur Laufzeit three.js (MIT-Lizenz) und clipper-lib
+   (Boost Software License 1.0). Für diese Bibliotheken gelten deren eigene
+   Lizenzen; sie sind nicht Teil dieses Repositorys.
+
+Anfragen zur Nutzung: bitte über ein Issue in diesem Repository.
